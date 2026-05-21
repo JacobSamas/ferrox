@@ -1,9 +1,12 @@
-import { Save, Send } from 'lucide-react';
+import { Copy, Save, Send } from 'lucide-react';
 import { useState } from 'react';
 import { useCollections } from '../../../hooks/useCollections';
 import { useRequest } from '../../../hooks/useRequest';
 import { useKeyboard } from '../../../hooks/useKeyboard';
+import { buildCurlCommand } from '../../../lib/curl';
+import { buildExecutableRequest } from '../../../lib/request';
 import { useCollectionStore } from '../../../store/collectionStore';
+import { useEnvironmentStore } from '../../../store/environmentStore';
 import { useRequestStore } from '../../../store/requestStore';
 import type { KeyValue } from '../../../types/common';
 import type { HttpMethod } from '../../../types/request';
@@ -28,6 +31,8 @@ export function RequestBuilder() {
   const setMethod = useRequestStore((state) => state.setMethod);
   const setName = useRequestStore((state) => state.setName);
   const setUrl = useRequestStore((state) => state.setUrl);
+  const environments = useEnvironmentStore((state) => state.environments);
+  const activeEnvironmentId = useEnvironmentStore((state) => state.activeEnvironmentId);
   const activeCollectionId = useCollectionStore((state) => state.activeCollectionId);
   const activeRequestId = useCollectionStore((state) => state.activeRequestId);
   const requestsByCollectionId = useCollectionStore((state) => state.requestsByCollectionId);
@@ -54,6 +59,16 @@ export function RequestBuilder() {
     });
   }
 
+  async function copyCurlCommand() {
+    const activeEnvironment = environments.find((environment) => environment.id === activeEnvironmentId);
+    const executableRequest = buildExecutableRequest(
+      request,
+      queryParams,
+      activeEnvironment?.variables ?? [],
+    );
+    await navigator.clipboard.writeText(buildCurlCommand(executableRequest));
+  }
+
   return (
     <section className="request-builder">
       <div className="request-title-row">
@@ -70,6 +85,14 @@ export function RequestBuilder() {
           type="button"
         >
           Save
+        </Button>
+        <Button
+          icon={<Copy size={14} />}
+          onClick={copyCurlCommand}
+          title="Copy cURL"
+          type="button"
+        >
+          cURL
         </Button>
       </div>
       <div className="request-builder-bar">
