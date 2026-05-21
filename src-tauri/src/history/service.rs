@@ -8,12 +8,13 @@ use uuid::Uuid;
 
 pub async fn record_execution(
     db: &Db,
+    request_id: Option<&str>,
     request: &FeroxRequest,
     response: Option<&FeroxResponse>,
 ) -> Result<(), AppError> {
     let entry = HistoryEntry {
         id: Uuid::new_v4().to_string(),
-        request_id: None,
+        request_id: request_id.map(ToOwned::to_owned),
         method: method_to_string(&request.method).to_owned(),
         url: request.url.clone(),
         status: response.map(|value| i64::from(value.status)),

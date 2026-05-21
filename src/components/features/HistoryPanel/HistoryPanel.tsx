@@ -27,6 +27,15 @@ export function HistoryPanel() {
     refresh().catch(() => undefined);
   }, []);
 
+  useEffect(() => {
+    function refreshHistory() {
+      refresh().catch(() => undefined);
+    }
+
+    window.addEventListener('ferrox:history-updated', refreshHistory);
+    return () => window.removeEventListener('ferrox:history-updated', refreshHistory);
+  }, []);
+
   return (
     <section className="history-panel">
       <div className="history-header">

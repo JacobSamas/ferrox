@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { buildExecutableRequest } from '../lib/request';
 import { api } from '../lib/tauri';
 import { validateRequest } from '../lib/validate';
+import { useCollectionStore } from '../store/collectionStore';
 import { useEnvironmentStore } from '../store/environmentStore';
 import { useRequestStore } from '../store/requestStore';
 import { useResponseStore } from '../store/responseStore';
@@ -13,6 +14,7 @@ export function useRequest() {
   const queryParams = useRequestStore((state) => state.queryParams);
   const environments = useEnvironmentStore((state) => state.environments);
   const activeEnvironmentId = useEnvironmentStore((state) => state.activeEnvironmentId);
+  const activeRequestId = useCollectionStore((state) => state.activeRequestId);
   const setResponse = useResponseStore((state) => state.setResponse);
 
   async function execute() {
@@ -31,11 +33,12 @@ export function useRequest() {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await api.executeRequest(executableRequest, activeEnvironmentId);
+      const response = await api.executeRequest(executableRequest, activeEnvironmentId, activeRequestId);
       setResponse(response);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
+      window.dispatchEvent(new Event('ferrox:history-updated'));
       setIsLoading(false);
     }
   }

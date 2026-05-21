@@ -17,8 +17,11 @@ export interface HistoryEntry {
 }
 
 export const api = {
-  executeRequest: (request: FeroxRequest, envId: string | null = null) =>
-    invoke<FeroxResponse>('execute_request', { request, envId }),
+  executeRequest: (
+    request: FeroxRequest,
+    envId: string | null = null,
+    requestId: string | null = null,
+  ) => invoke<FeroxResponse>('execute_request', { request, envId, requestId }),
   getCollections: () => invoke<Collection[]>('get_collections'),
   createCollection: (name: string, parentId: string | null = null) =>
     invoke<Collection>('create_collection', { name, parentId }),
