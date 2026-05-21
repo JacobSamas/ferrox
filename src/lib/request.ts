@@ -1,4 +1,5 @@
 import { interpolate } from './interpolate';
+import { encodeFormBody, parseFormBody, serializeFormBody } from './formBody';
 import type { EnvVariable } from '../types/environment';
 import type { FeroxRequest } from '../types/request';
 import type { KeyValue } from '../types/common';
@@ -17,7 +18,7 @@ export function buildExecutableRequest(
       key: interpolate(header.key, variables),
       value: interpolate(header.value, variables),
     })),
-    body: request.body ? interpolate(request.body, variables) : request.body,
+    body: buildBody(request, variables),
   };
 }
 
@@ -34,4 +35,20 @@ function applyQueryParams(url: string, queryParams: KeyValue[], variables: EnvVa
   } catch {
     return url;
   }
+}
+
+function buildBody(request: FeroxRequest, variables: EnvVariable[]): string | null {
+  if (!request.body) return request.body;
+  if (request.body_type !== 'form') return interpolate(request.body, variables);
+
+  const fields = parseFormBody(request.body).map((field) => ({
+    ...field,
+    key: interpolate(field.key, variables),
+    value: interpolate(field.value, variables),
+  }));
+  return serializeFormBody(fields);
+}
+
+export function buildEncodedFormBody(body: string | null): string {
+  return encodeFormBody(body);
 }

@@ -1,10 +1,16 @@
-use crate::db::models::{BodyType, FeroxRequest, FeroxResponse, HttpMethod};
+use crate::db::models::{BodyType, FeroxRequest, FeroxResponse, HttpMethod, KeyValue};
 use crate::error::AppError;
-use crate::http::{auth::{apply_auth, apply_url_auth}, response::parse_response};
+use crate::http::{
+    auth::{apply_auth, apply_url_auth},
+    response::parse_response,
+};
 use reqwest::{Method, Url};
 use std::time::Instant;
 
-pub async fn execute(client: &reqwest::Client, request: FeroxRequest) -> Result<FeroxResponse, AppError> {
+pub async fn execute(
+    client: &reqwest::Client,
+    request: FeroxRequest,
+) -> Result<FeroxResponse, AppError> {
     if request.url.trim().is_empty() {
         return Err(AppError::Validation("request URL is required".to_owned()));
     }
@@ -27,7 +33,13 @@ pub async fn execute(client: &reqwest::Client, request: FeroxRequest) -> Result<
         BodyType::Json => builder
             .header(reqwest::header::CONTENT_TYPE, "application/json")
             .body(request.body.unwrap_or_default()),
-        BodyType::Form | BodyType::Raw => builder.body(request.body.unwrap_or_default()),
+        BodyType::Form => builder
+            .header(
+                reqwest::header::CONTENT_TYPE,
+                "application/x-www-form-urlencoded",
+            )
+            .body(encode_form_body(request.body.as_deref())?),
+        BodyType::Raw => builder.body(request.body.unwrap_or_default()),
     };
 
     let started_at = Instant::now();
@@ -45,6 +57,29 @@ fn to_reqwest_method(method: &HttpMethod) -> Method {
         HttpMethod::Head => Method::HEAD,
         HttpMethod::Options => Method::OPTIONS,
     }
+}
+
+fn encode_form_body(body: Option<&str>) -> Result<String, AppError> {
+    let Some(body) = body.filter(|value| !value.trim().is_empty()) else {
+        return Ok(String::new());
+    };
+
+    let fields = match serde_json::from_str::<Vec<KeyValue>>(body) {
+        Ok(fields) => fields,
+        Err(_) => return Ok(body.to_owned()),
+    };
+
+    let mut url = Url::parse("https://ferrox.local/")
+        .map_err(|err| AppError::Validation(format!("failed to initialize form encoder: {err}")))?;
+    {
+        let mut pairs = url.query_pairs_mut();
+        for field in fields {
+            if field.enabled && !field.key.trim().is_empty() {
+                pairs.append_pair(field.key.trim(), &field.value);
+            }
+        }
+    }
+    Ok(url.query().unwrap_or_default().to_owned())
 }
 
 #[cfg(test)]
@@ -67,5 +102,19 @@ mod tests {
 
         let response = execute(&client, request).await.unwrap();
         assert_eq!(response.status, 200);
+    }
+
+    #[test]
+    fn encodes_form_body_from_key_value_rows() {
+        let body = serde_json::json!([
+            { "key": "email", "value": "dev@example.com", "enabled": true, "description": null },
+            { "key": "ignored", "value": "nope", "enabled": false, "description": null },
+            { "key": "space value", "value": "hello world", "enabled": true, "description": null }
+        ])
+        .to_string();
+
+        let encoded = encode_form_body(Some(&body)).unwrap();
+
+        assert_eq!(encoded, "email=dev%40example.com&space+value=hello+world");
     }
 }

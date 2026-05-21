@@ -1,5 +1,10 @@
+import { X } from 'lucide-react';
+import { emptyFormField, parseFormBody, serializeFormBody } from '../../../lib/formBody';
 import { useRequestStore } from '../../../store/requestStore';
+import type { KeyValue } from '../../../types/common';
 import type { BodyType } from '../../../types/request';
+import { Button } from '../../ui/Button';
+import { Input } from '../../ui/Input';
 import { Select } from '../../ui/Select';
 
 const BODY_TYPES: BodyType[] = ['none', 'json', 'form', 'raw', 'binary'];
@@ -10,6 +15,22 @@ export function BodyEditor() {
   const setBodyType = useRequestStore((state) => state.setBodyType);
   const setBody = useRequestStore((state) => state.setBody);
   const canEditBody = bodyType !== 'none' && bodyType !== 'binary';
+  const formFields = bodyType === 'form' ? parseFormBody(body) : [];
+
+  function updateFormField(index: number, patch: Partial<KeyValue>) {
+    const next = formFields.map((field, itemIndex) =>
+      itemIndex === index ? { ...field, ...patch } : field,
+    );
+    setBody(serializeFormBody(next));
+  }
+
+  function addFormField() {
+    setBody(serializeFormBody([...formFields, emptyFormField()]));
+  }
+
+  function removeFormField(index: number) {
+    setBody(serializeFormBody(formFields.filter((_, itemIndex) => itemIndex !== index)));
+  }
 
   return (
     <div>
@@ -25,13 +46,49 @@ export function BodyEditor() {
           ))}
         </Select>
       </div>
-      <textarea
-        className="request-body-textarea"
-        disabled={!canEditBody}
-        onChange={(event) => setBody(event.target.value)}
-        placeholder={canEditBody ? 'Request body' : 'Body disabled for this mode'}
-        value={body ?? ''}
-      />
+      {bodyType === 'form' ? (
+        <div className="key-value-editor">
+          {formFields.map((field, index) => (
+            <div className="key-value-row" key={index}>
+              <input
+                checked={field.enabled}
+                className="key-value-enabled"
+                onChange={(event) => updateFormField(index, { enabled: event.target.checked })}
+                type="checkbox"
+              />
+              <Input
+                onChange={(event) => updateFormField(index, { key: event.target.value })}
+                placeholder="Field"
+                value={field.key}
+              />
+              <Input
+                onChange={(event) => updateFormField(index, { value: event.target.value })}
+                placeholder="Value"
+                value={field.value}
+              />
+              <Button
+                aria-label="Remove form field"
+                icon={<X size={14} />}
+                onClick={() => removeFormField(index)}
+                type="button"
+              />
+            </div>
+          ))}
+          <div>
+            <Button onClick={addFormField} type="button">
+              Add form field
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <textarea
+          className="request-body-textarea"
+          disabled={!canEditBody}
+          onChange={(event) => setBody(event.target.value)}
+          placeholder={canEditBody ? 'Request body' : 'Body disabled for this mode'}
+          value={body ?? ''}
+        />
+      )}
     </div>
   );
 }
