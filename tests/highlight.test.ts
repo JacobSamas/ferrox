@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countMatches, tokenizeJson } from '../src/lib/highlight';
+import { countMatches, segmentMatches, tokenizeJson } from '../src/lib/highlight';
 
 describe('highlight helpers', () => {
   it('tokenizes JSON keys and values', () => {
@@ -19,5 +19,14 @@ describe('highlight helpers', () => {
   it('counts case-insensitive matches', () => {
     expect(countMatches('Ferrox ferrox Postman', 'ferrox')).toBe(2);
     expect(countMatches('Ferrox', '')).toBe(0);
+  });
+
+  it('segments case-insensitive matches for rendering', () => {
+    expect(segmentMatches('Ferrox and ferrox', 'ferrox')).toEqual([
+      { value: 'Ferrox', isMatch: true },
+      { value: ' and ', isMatch: false },
+      { value: 'ferrox', isMatch: true },
+    ]);
+    expect(segmentMatches('Ferrox', '')).toEqual([{ value: 'Ferrox', isMatch: false }]);
   });
 });

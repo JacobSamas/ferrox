@@ -5,6 +5,11 @@ export interface JsonToken {
   value: string;
 }
 
+export interface MatchSegment {
+  value: string;
+  isMatch: boolean;
+}
+
 export function tokenizeJson(input: string): JsonToken[] {
   const tokens: JsonToken[] = [];
   let index = 0;
@@ -77,4 +82,30 @@ export function countMatches(input: string, query: string): number {
     index = normalizedInput.indexOf(normalizedQuery, index + normalizedQuery.length);
   }
   return count;
+}
+
+export function segmentMatches(input: string, query: string): MatchSegment[] {
+  if (!query) return [{ value: input, isMatch: false }];
+
+  const normalizedInput = input.toLowerCase();
+  const normalizedQuery = query.toLowerCase();
+  const segments: MatchSegment[] = [];
+  let cursor = 0;
+  let index = normalizedInput.indexOf(normalizedQuery);
+
+  while (index !== -1) {
+    if (index > cursor) {
+      segments.push({ value: input.slice(cursor, index), isMatch: false });
+    }
+    const matchEnd = index + query.length;
+    segments.push({ value: input.slice(index, matchEnd), isMatch: true });
+    cursor = matchEnd;
+    index = normalizedInput.indexOf(normalizedQuery, cursor);
+  }
+
+  if (cursor < input.length) {
+    segments.push({ value: input.slice(cursor), isMatch: false });
+  }
+
+  return segments.length > 0 ? segments : [{ value: input, isMatch: false }];
 }

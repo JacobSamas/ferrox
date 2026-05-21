@@ -1,7 +1,7 @@
 import { Check, Copy } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { prettyJson } from '../../../lib/format';
-import { countMatches, tokenizeJson } from '../../../lib/highlight';
+import { countMatches, segmentMatches, tokenizeJson } from '../../../lib/highlight';
 import type { FeroxResponse } from '../../../types/response';
 import { Button } from '../../ui/Button';
 import { Input } from '../../ui/Input';
@@ -59,11 +59,23 @@ export function ResponseBody({ response }: ResponseBodyProps) {
         {tokens
           ? tokens.map((token, index) => (
               <span className={`json-token json-token-${token.kind}`} key={`${index}-${token.kind}`}>
-                {token.value}
+                {renderSearchSegments(token.value, query, `${index}-${token.kind}`)}
               </span>
             ))
-          : body}
+          : renderSearchSegments(body, query, 'raw')}
       </pre>
     </div>
+  );
+}
+
+function renderSearchSegments(value: string, query: string, keyPrefix: string) {
+  return segmentMatches(value, query).map((segment, index) =>
+    segment.isMatch ? (
+      <mark className="response-search-match" key={`${keyPrefix}-${index}`}>
+        {segment.value}
+      </mark>
+    ) : (
+      <span key={`${keyPrefix}-${index}`}>{segment.value}</span>
+    ),
   );
 }
