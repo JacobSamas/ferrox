@@ -37,4 +37,33 @@ describe('validateRequest', () => {
       }),
     ).toBeNull();
   });
+
+  it('validates required auth fields before execution', () => {
+    expect(validateRequest({ ...request, auth_type: 'bearer', auth_config: {} })).toBe(
+      'Bearer token is required',
+    );
+    expect(validateRequest({ ...request, auth_type: 'oauth2', auth_config: {} })).toBe(
+      'OAuth2 access token is required',
+    );
+    expect(validateRequest({ ...request, auth_type: 'basic', auth_config: {} })).toBe(
+      'Basic auth username is required',
+    );
+    expect(
+      validateRequest({
+        ...request,
+        auth_type: 'apikey',
+        auth_config: { key: 'X-API-Key' },
+      }),
+    ).toBe('API key value is required');
+  });
+
+  it('accepts complete auth configs', () => {
+    expect(
+      validateRequest({
+        ...request,
+        auth_type: 'apikey',
+        auth_config: { key: 'X-API-Key', value: 'secret' },
+      }),
+    ).toBeNull();
+  });
 });
