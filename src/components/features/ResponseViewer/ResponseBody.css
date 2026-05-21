@@ -1,0 +1,11 @@
+.response-body {
+  height: 100%;
+  margin: 0;
+  overflow: auto;
+  border-right: 1px solid var(--color-border-subtle);
+  padding: var(--space-4);
+  color: var(--color-text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  white-space: pre-wrap;
+}

@@ -1,0 +1,14 @@
+[data-theme='light'] {
+  color-scheme: light;
+  --color-bg-base: #f6f6f7;
+  --color-bg-surface: #ffffff;
+  --color-bg-elevated: #f0f0f2;
+  --color-bg-overlay: #e7e7ea;
+  --color-border-subtle: #dddddf;
+  --color-border-default: #c9c9ce;
+  --color-border-strong: #a9a9b2;
+  --color-text-primary: #17171a;
+  --color-text-secondary: #555564;
+  --color-text-muted: #777786;
+  --color-text-disabled: #a4a4ad;
+}

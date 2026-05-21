@@ -1,0 +1,28 @@
+.ui-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-2);
+  background: var(--color-bg-elevated);
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+}
+
+.ui-badge-success {
+  color: var(--color-success);
+}
+
+.ui-badge-warning {
+  color: var(--color-warning);
+}
+
+.ui-badge-error {
+  color: var(--color-error);
+}
+
+.ui-badge-info {
+  color: var(--color-info);
+}

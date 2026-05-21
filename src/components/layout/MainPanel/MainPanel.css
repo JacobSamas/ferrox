@@ -1,0 +1,7 @@
+.main-panel {
+  display: grid;
+  grid-template-rows: 36px auto 1fr;
+  min-width: 0;
+  min-height: 0;
+  background: var(--color-bg-base);
+}
