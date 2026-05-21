@@ -224,7 +224,7 @@ function parsePostmanBody(body: PostmanBody | undefined): Pick<ImportedRequest, 
   if (body.mode === 'raw') return { body_type: inferRawBodyType(body.raw), body: body.raw ?? '' };
   if (body.mode === 'urlencoded' || body.mode === 'formdata') {
     return {
-      body_type: 'form',
+      body_type: body.mode === 'formdata' ? 'multipart' : 'form',
       body: serializeFormBody(normalizeKeyValues(body[body.mode] ?? [])),
     };
   }
@@ -445,6 +445,7 @@ function normalizeMethod(method: unknown): HttpMethod {
 function normalizeBodyType(value: unknown): BodyType {
   return value === 'json' ||
     value === 'form' ||
+    value === 'multipart' ||
     value === 'raw' ||
     value === 'binary' ||
     value === 'none'

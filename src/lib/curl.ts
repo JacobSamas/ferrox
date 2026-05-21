@@ -1,4 +1,4 @@
-import { encodeFormBody } from './formBody';
+import { encodeFormBody, parseFormBody } from './formBody';
 import type { FeroxRequest } from '../types/request';
 import type { KeyValue } from '../types/common';
 
@@ -12,7 +12,13 @@ export function buildCurlCommand(request: FeroxRequest): string {
 
   const body = requestBody(request);
   if (body !== null) {
-    lines.push(`--data-raw ${shellQuote(body)}`);
+    if (request.body_type === 'multipart') {
+      for (const field of parseBodyFields(request.body)) {
+        lines.push(`--form ${shellQuote(`${field.key.trim()}=${field.value}`)}`);
+      }
+    } else {
+      lines.push(`--data-raw ${shellQuote(body)}`);
+    }
   }
 
   return lines.map((line, index) => (index === 0 ? line : `  ${line}`)).join(' \\\n');
@@ -52,7 +58,12 @@ function applyAuth(request: FeroxRequest): { url: string; headers: KeyValue[] } 
 function requestBody(request: FeroxRequest): string | null {
   if (request.body_type === 'none' || request.body_type === 'binary') return null;
   if (request.body_type === 'form') return encodeFormBody(request.body);
+  if (request.body_type === 'multipart') return parseBodyFields(request.body).length > 0 ? '' : null;
   return request.body ?? '';
+}
+
+function parseBodyFields(body: string | null): KeyValue[] {
+  return parseFormBody(body).filter((field) => field.enabled && field.key.trim());
 }
 
 function appendQueryParam(url: string, key: string, value: string): string {

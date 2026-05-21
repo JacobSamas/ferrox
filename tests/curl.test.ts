@@ -42,4 +42,22 @@ describe('buildCurlCommand', () => {
     expect(command).toContain("'https://api.example.com/login?api_key=secret'");
     expect(command).toContain("--data-raw 'email=dev%40example.com'");
   });
+
+  it('exports multipart bodies as form parts', () => {
+    const command = buildCurlCommand({
+      ...baseRequest,
+      headers: [],
+      body_type: 'multipart',
+      body: JSON.stringify([
+        { key: 'email', value: 'dev@example.com', enabled: true, description: null },
+        { key: 'ignored', value: 'skip', enabled: false, description: null },
+      ]),
+      auth_type: 'none',
+      auth_config: {},
+    });
+
+    expect(command).toContain("--form 'email=dev@example.com'");
+    expect(command).not.toContain('ignored');
+    expect(command).not.toContain('--data-raw');
+  });
 });

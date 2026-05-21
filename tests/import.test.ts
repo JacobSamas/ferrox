@@ -268,6 +268,38 @@ body:json {
     ]);
   });
 
+  it('imports Postman formdata as multipart fields', () => {
+    const imported = importCollection(
+      JSON.stringify({
+        info: { name: 'Multipart API' },
+        item: [
+          {
+            name: 'Upload metadata',
+            request: {
+              method: 'POST',
+              url: 'https://api.example.com/uploads',
+              body: {
+                mode: 'formdata',
+                formdata: [
+                  { key: 'title', value: 'Launch notes' },
+                  { key: 'disabled', value: 'skip', disabled: true },
+                ],
+              },
+            },
+          },
+        ],
+      }),
+      'postman.json',
+    );
+
+    const request = imported.requests[0];
+    expect(request).toMatchObject({ body_type: 'multipart' });
+    expect(parseFormBody(request?.body ?? null)).toEqual([
+      { key: 'title', value: 'Launch notes', enabled: true, description: null },
+      { key: 'disabled', value: 'skip', enabled: false, description: null },
+    ]);
+  });
+
   it('inherits Postman collection and folder auth', () => {
     const imported = importCollection(
       JSON.stringify({

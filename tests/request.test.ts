@@ -38,6 +38,33 @@ describe('request helpers', () => {
     expect(buildEncodedFormBody(request.body)).toBe('email=dev%40example.com');
   });
 
+  it('interpolates multipart body fields before execution', () => {
+    const request = buildExecutableRequest(
+      {
+        ...baseRequest,
+        body_type: 'multipart',
+        body: JSON.stringify([
+          { key: 'title', value: '{{title}}', enabled: true, description: null },
+        ]),
+      },
+      [],
+      [
+        {
+          id: 'var-1',
+          environment_id: 'env-1',
+          key: 'title',
+          value: 'Launch notes',
+          is_secret: false,
+          is_enabled: true,
+        },
+      ],
+    );
+
+    expect(request.body).toBe(
+      JSON.stringify([{ key: 'title', value: 'Launch notes', enabled: true, description: null }]),
+    );
+  });
+
   it('interpolates auth config fields before execution', () => {
     const request = buildExecutableRequest(
       {

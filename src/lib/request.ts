@@ -40,7 +40,9 @@ function applyQueryParams(url: string, queryParams: KeyValue[], variables: EnvVa
 
 function buildBody(request: FeroxRequest, variables: EnvVariable[]): string | null {
   if (!request.body) return request.body;
-  if (request.body_type !== 'form') return interpolate(request.body, variables);
+  if (request.body_type !== 'form' && request.body_type !== 'multipart') {
+    return interpolate(request.body, variables);
+  }
 
   const fields = parseFormBody(request.body).map((field) => ({
     ...field,

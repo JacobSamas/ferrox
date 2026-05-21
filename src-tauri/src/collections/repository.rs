@@ -194,6 +194,7 @@ fn parse_body_type(value: &str) -> Result<BodyType, AppError> {
         "none" => Ok(BodyType::None),
         "json" => Ok(BodyType::Json),
         "form" => Ok(BodyType::Form),
+        "multipart" => Ok(BodyType::Multipart),
         "raw" => Ok(BodyType::Raw),
         "binary" => Ok(BodyType::Binary),
         _ => Err(AppError::Validation(format!("unknown body type {value}"))),
@@ -228,6 +229,7 @@ fn body_type_to_string(value: &BodyType) -> &'static str {
         BodyType::None => "none",
         BodyType::Json => "json",
         BodyType::Form => "form",
+        BodyType::Multipart => "multipart",
         BodyType::Raw => "raw",
         BodyType::Binary => "binary",
     }

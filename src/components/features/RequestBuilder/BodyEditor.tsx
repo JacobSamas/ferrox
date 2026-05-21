@@ -7,7 +7,7 @@ import { Button } from '../../ui/Button';
 import { Input } from '../../ui/Input';
 import { Select } from '../../ui/Select';
 
-const BODY_TYPES: BodyType[] = ['none', 'json', 'form', 'raw', 'binary'];
+const BODY_TYPES: BodyType[] = ['none', 'json', 'form', 'multipart', 'raw', 'binary'];
 
 export function BodyEditor() {
   const bodyType = useRequestStore((state) => state.activeRequest.body_type);
@@ -15,7 +15,7 @@ export function BodyEditor() {
   const setBodyType = useRequestStore((state) => state.setBodyType);
   const setBody = useRequestStore((state) => state.setBody);
   const canEditBody = bodyType !== 'none' && bodyType !== 'binary';
-  const formFields = bodyType === 'form' ? parseFormBody(body) : [];
+  const formFields = bodyType === 'form' || bodyType === 'multipart' ? parseFormBody(body) : [];
 
   function updateFormField(index: number, patch: Partial<KeyValue>) {
     const next = formFields.map((field, itemIndex) =>
@@ -46,7 +46,7 @@ export function BodyEditor() {
           ))}
         </Select>
       </div>
-      {bodyType === 'form' ? (
+      {bodyType === 'form' || bodyType === 'multipart' ? (
         <div className="key-value-editor">
           {formFields.map((field, index) => (
             <div className="key-value-row" key={index}>

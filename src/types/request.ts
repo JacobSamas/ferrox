@@ -1,7 +1,7 @@
 import type { KeyValue } from './common';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
-export type BodyType = 'none' | 'json' | 'form' | 'raw' | 'binary';
+export type BodyType = 'none' | 'json' | 'form' | 'multipart' | 'raw' | 'binary';
 export type AuthType = 'none' | 'bearer' | 'basic' | 'apikey' | 'oauth2';
 
 export interface FeroxRequest {

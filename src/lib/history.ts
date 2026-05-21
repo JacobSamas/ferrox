@@ -3,7 +3,7 @@ import type { FeroxRequest, HttpMethod, BodyType, AuthType } from '../types/requ
 import type { FeroxResponse } from '../types/response';
 
 const HTTP_METHODS = new Set<HttpMethod>(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']);
-const BODY_TYPES = new Set<BodyType>(['none', 'json', 'form', 'raw', 'binary']);
+const BODY_TYPES = new Set<BodyType>(['none', 'json', 'form', 'multipart', 'raw', 'binary']);
 const AUTH_TYPES = new Set<AuthType>(['none', 'bearer', 'basic', 'apikey', 'oauth2']);
 
 export function parseHistoryRequest(snapshot: unknown): FeroxRequest | null {

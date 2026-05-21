@@ -65,6 +65,7 @@ pub enum BodyType {
     None,
     Json,
     Form,
+    Multipart,
     Raw,
     Binary,
 }

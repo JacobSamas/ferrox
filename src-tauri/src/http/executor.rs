@@ -39,6 +39,7 @@ pub async fn execute(
                 "application/x-www-form-urlencoded",
             )
             .body(encode_form_body(request.body.as_deref())?),
+        BodyType::Multipart => builder.multipart(build_multipart_body(request.body.as_deref())),
         BodyType::Raw => builder.body(request.body.unwrap_or_default()),
     };
 
@@ -57,6 +58,17 @@ fn to_reqwest_method(method: &HttpMethod) -> Method {
         HttpMethod::Head => Method::HEAD,
         HttpMethod::Options => Method::OPTIONS,
     }
+}
+
+fn build_multipart_body(body: Option<&str>) -> reqwest::multipart::Form {
+    let fields = parse_body_fields(body);
+    let mut form = reqwest::multipart::Form::new();
+    for field in fields {
+        if field.enabled && !field.key.trim().is_empty() {
+            form = form.text(field.key.trim().to_owned(), field.value);
+        }
+    }
+    form
 }
 
 fn encode_form_body(body: Option<&str>) -> Result<String, AppError> {
@@ -80,6 +92,32 @@ fn encode_form_body(body: Option<&str>) -> Result<String, AppError> {
         }
     }
     Ok(url.query().unwrap_or_default().to_owned())
+}
+
+fn parse_body_fields(body: Option<&str>) -> Vec<KeyValue> {
+    let Some(body) = body.filter(|value| !value.trim().is_empty()) else {
+        return Vec::new();
+    };
+
+    match serde_json::from_str::<Vec<KeyValue>>(body) {
+        Ok(fields) => fields,
+        Err(_) => parse_url_encoded_fields(body),
+    }
+}
+
+fn parse_url_encoded_fields(body: &str) -> Vec<KeyValue> {
+    Url::parse(&format!("https://ferrox.local/?{body}"))
+        .map(|url| {
+            url.query_pairs()
+                .map(|(key, value)| KeyValue {
+                    key: key.into_owned(),
+                    value: value.into_owned(),
+                    enabled: true,
+                    description: None,
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -117,5 +155,15 @@ mod tests {
         let encoded = encode_form_body(Some(&body)).unwrap();
 
         assert_eq!(encoded, "email=dev%40example.com&space+value=hello+world");
+    }
+
+    #[test]
+    fn parses_url_encoded_body_fields() {
+        let fields = parse_body_fields(Some("email=dev%40example.com&name=Ferrox"));
+
+        assert_eq!(fields[0].key, "email");
+        assert_eq!(fields[0].value, "dev@example.com");
+        assert_eq!(fields[1].key, "name");
+        assert_eq!(fields[1].value, "Ferrox");
     }
 }
