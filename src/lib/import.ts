@@ -256,6 +256,7 @@ function importBrunoRequest(raw: string, fileName: string): ImportedCollection {
   const headers = sections.get('headers') ?? new Map<string, string>();
   const bodyJson = sections.get('body:json');
   const bodyText = readBrunoBody(raw, 'body:json') ?? readBrunoBody(raw, 'body:text');
+  const auth = parseBrunoAuth(sections);
 
   const method = normalizeMethod(requestSection?.method ?? requestSection?.section ?? 'GET');
   const url = requestSection?.values.get('url') ?? '';
@@ -276,11 +277,48 @@ function importBrunoRequest(raw: string, fileName: string): ImportedCollection {
         })),
         body_type: bodyType,
         body: bodyText,
-        auth_type: 'none',
-        auth_config: {},
+        auth_type: auth.auth_type,
+        auth_config: auth.auth_config,
       },
     ],
   };
+}
+
+function parseBrunoAuth(sections: Map<string, Map<string, string>>): Pick<ImportedRequest, 'auth_type' | 'auth_config'> {
+  const authMode = sections.get('auth')?.get('mode')?.toLowerCase();
+  const bearer = sections.get('auth:bearer');
+  const basic = sections.get('auth:basic');
+  const apiKey = sections.get('auth:apikey') ?? sections.get('auth:api-key');
+
+  if (authMode === 'bearer' || bearer) {
+    return {
+      auth_type: 'bearer',
+      auth_config: { token: bearer?.get('token') ?? bearer?.get('bearer') ?? '' },
+    };
+  }
+
+  if (authMode === 'basic' || basic) {
+    return {
+      auth_type: 'basic',
+      auth_config: {
+        username: basic?.get('username') ?? '',
+        password: basic?.get('password') ?? '',
+      },
+    };
+  }
+
+  if (authMode === 'apikey' || authMode === 'api-key' || apiKey) {
+    return {
+      auth_type: 'apikey',
+      auth_config: {
+        key: apiKey?.get('key') ?? apiKey?.get('name') ?? '',
+        value: apiKey?.get('value') ?? '',
+        in: normalizeApiKeyPlacement(apiKey?.get('placement') ?? apiKey?.get('in') ?? ''),
+      },
+    };
+  }
+
+  return { auth_type: 'none', auth_config: {} };
 }
 
 function parseBrunoSections(raw: string): Map<string, Map<string, string>> {

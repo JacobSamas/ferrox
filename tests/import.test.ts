@@ -78,6 +78,64 @@ headers {
     });
   });
 
+  it('imports Bruno auth sections', () => {
+    const imported = importCollection(
+      `
+meta {
+  name: Create user
+}
+
+post {
+  url: https://api.example.com/users
+}
+
+auth {
+  mode: apikey
+}
+
+auth:apikey {
+  key: api_key
+  value: {{apiKey}}
+  placement: query
+}
+`,
+      'create-user.bru',
+    );
+
+    expect(imported.requests[0]).toMatchObject({
+      auth_type: 'apikey',
+      auth_config: { key: 'api_key', value: '{{apiKey}}', in: 'query' },
+    });
+  });
+
+  it('imports Bruno bearer auth sections', () => {
+    const imported = importCollection(
+      `
+meta {
+  name: Get account
+}
+
+get {
+  url: https://api.example.com/account
+}
+
+auth {
+  mode: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+`,
+      'get-account.bru',
+    );
+
+    expect(imported.requests[0]).toMatchObject({
+      auth_type: 'bearer',
+      auth_config: { token: '{{token}}' },
+    });
+  });
+
   it('imports multiple Bruno request files as one collection', () => {
     const imported = importFiles([
       {
