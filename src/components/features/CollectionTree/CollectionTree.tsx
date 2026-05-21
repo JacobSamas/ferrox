@@ -1,6 +1,7 @@
 import { FolderPlus, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useCollections } from '../../../hooks/useCollections';
+import { useEnvironments } from '../../../hooks/useEnvironments';
 import { importCollections } from '../../../lib/import';
 import { api } from '../../../lib/tauri';
 import { useCollectionStore } from '../../../store/collectionStore';
@@ -18,6 +19,11 @@ export function CollectionTree() {
   const activeCollectionId = useCollectionStore((state) => state.activeCollectionId);
   const activeRequestId = useCollectionStore((state) => state.activeRequestId);
   const { refresh, selectCollection, saveRequest } = useCollections();
+  const {
+    activate: activateEnvironment,
+    create: createEnvironment,
+    upsertVariable,
+  } = useEnvironments();
 
   useEffect(() => {
     refresh().catch(() => undefined);
@@ -58,9 +64,9 @@ export function CollectionTree() {
     await refresh();
     await selectCollection(collection.id);
     if (imported.variables.length > 0) {
-      const environment = await api.createEnvironment(imported.name);
+      const environment = await createEnvironment(imported.name);
       for (const variable of imported.variables) {
-        await api.upsertEnvVariable(environment.id, {
+        await upsertVariable(environment.id, {
           id: '',
           environment_id: environment.id,
           key: variable.key,
@@ -69,7 +75,7 @@ export function CollectionTree() {
           is_enabled: variable.enabled,
         });
       }
-      await api.setActiveEnvironment(environment.id);
+      await activateEnvironment(environment.id);
     }
     const now = Math.floor(Date.now() / 1000);
     for (const [index, request] of imported.requests.entries()) {
