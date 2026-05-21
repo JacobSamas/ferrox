@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { importCollection, importCollections, importFiles } from '../src/lib/import';
+import { parseFormBody } from '../src/lib/formBody';
 
 describe('importCollection', () => {
   it('imports Postman v2.1 collections with nested requests', () => {
@@ -161,6 +162,52 @@ body:json {
       auth_type: 'apikey',
       auth_config: { key: 'X-API-Key', value: '{{apiKey}}' },
     });
+  });
+
+  it('normalizes Postman form bodies and API key placement', () => {
+    const imported = importCollection(
+      JSON.stringify({
+        info: { name: 'Forms API' },
+        item: [
+          {
+            name: 'Create session',
+            request: {
+              method: 'POST',
+              url: 'https://api.example.com/sessions',
+              body: {
+                mode: 'urlencoded',
+                urlencoded: [
+                  { key: 'email', value: '{{email}}' },
+                  { key: 'disabled', value: 'skip', disabled: true },
+                  { key: 'note', value: 'hello', description: 'Visible in import' },
+                ],
+              },
+              auth: {
+                type: 'apikey',
+                apikey: [
+                  { key: 'key', value: 'api_key' },
+                  { key: 'value', value: '{{apiKey}}' },
+                  { key: 'in', value: 'query' },
+                ],
+              },
+            },
+          },
+        ],
+      }),
+      'postman.json',
+    );
+
+    const request = imported.requests[0];
+    expect(request).toMatchObject({
+      body_type: 'form',
+      auth_type: 'apikey',
+      auth_config: { key: 'api_key', value: '{{apiKey}}', in: 'query' },
+    });
+    expect(parseFormBody(request?.body ?? null)).toEqual([
+      { key: 'email', value: '{{email}}', enabled: true, description: null },
+      { key: 'disabled', value: 'skip', enabled: false, description: null },
+      { key: 'note', value: 'hello', enabled: true, description: 'Visible in import' },
+    ]);
   });
 
   it('imports multiple Ferrox sidecar files as separate collections', () => {

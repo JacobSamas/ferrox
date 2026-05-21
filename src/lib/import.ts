@@ -1,5 +1,6 @@
 import type { AuthType, BodyType, HttpMethod } from '../types/request';
 import type { KeyValue } from '../types/common';
+import { serializeFormBody } from './formBody';
 
 export interface ImportedRequest {
   name: string;
@@ -177,13 +178,16 @@ function parsePostmanHeaders(headers: PostmanHeader[] | undefined): KeyValue[] {
   return normalizeKeyValues(headers ?? []);
 }
 
-function normalizeKeyValues(headers: KeyValueLike[]): KeyValue[] {
-  return headers.map((header) => ({
-    key: header.key ?? '',
-    value: header.value ?? '',
-    enabled: !header.disabled,
-    description: typeof header.description === 'string' ? header.description : null,
-  }));
+function normalizeKeyValues(headers: unknown[]): KeyValue[] {
+  return headers.map((item) => {
+    const header = isRecord(item) ? item : {};
+    return {
+      key: typeof header.key === 'string' ? header.key : '',
+      value: typeof header.value === 'string' ? header.value : '',
+      enabled: header.disabled !== true,
+      description: typeof header.description === 'string' ? header.description : null,
+    };
+  });
 }
 
 function parsePostmanBody(body: PostmanBody | undefined): Pick<ImportedRequest, 'body_type' | 'body'> {
@@ -192,7 +196,7 @@ function parsePostmanBody(body: PostmanBody | undefined): Pick<ImportedRequest, 
   if (body.mode === 'urlencoded' || body.mode === 'formdata') {
     return {
       body_type: 'form',
-      body: JSON.stringify(body[body.mode] ?? [], null, 2),
+      body: serializeFormBody(normalizeKeyValues(body[body.mode] ?? [])),
     };
   }
   if (body.mode === 'file') return { body_type: 'binary', body: null };
@@ -229,10 +233,15 @@ function parsePostmanAuth(auth: PostmanAuth | undefined): Pick<ImportedRequest, 
       auth_config: {
         key: authValue(auth.apikey, 'key'),
         value: authValue(auth.apikey, 'value'),
+        in: normalizeApiKeyPlacement(authValue(auth.apikey, 'in')),
       },
     };
   }
   return { auth_type: 'none', auth_config: {} };
+}
+
+function normalizeApiKeyPlacement(value: string): 'header' | 'query' {
+  return value === 'query' ? 'query' : 'header';
 }
 
 function authValue(values: PostmanAuthValue[] | undefined, key: string): string {
