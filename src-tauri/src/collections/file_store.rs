@@ -28,14 +28,20 @@ pub async fn write_collection(
     Ok(())
 }
 
-pub async fn delete_collection_file(collections_dir: &Path, collection_id: &str) -> Result<(), AppError> {
+pub async fn delete_collection_file(
+    collections_dir: &Path,
+    collection_id: &str,
+) -> Result<(), AppError> {
     if !tokio::fs::try_exists(collections_dir).await? {
         return Ok(());
     }
     remove_existing_collection_files(collections_dir, collection_id).await
 }
 
-async fn remove_existing_collection_files(collections_dir: &Path, collection_id: &str) -> Result<(), AppError> {
+async fn remove_existing_collection_files(
+    collections_dir: &Path,
+    collection_id: &str,
+) -> Result<(), AppError> {
     if !tokio::fs::try_exists(collections_dir).await? {
         return Ok(());
     }
@@ -56,7 +62,11 @@ async fn remove_existing_collection_files(collections_dir: &Path, collection_id:
 }
 
 fn collection_file_path(collections_dir: &Path, collection: &Collection) -> PathBuf {
-    collections_dir.join(format!("{}-{}.ferrox.json", slugify(&collection.name), collection.id))
+    collections_dir.join(format!(
+        "{}-{}.ferrox.json",
+        slugify(&collection.name),
+        collection.id
+    ))
 }
 
 fn slugify(value: &str) -> String {
@@ -114,7 +124,9 @@ mod tests {
             updated_at: 1,
         };
 
-        write_collection(&dir, &collection, &[request]).await.unwrap();
+        write_collection(&dir, &collection, &[request])
+            .await
+            .unwrap();
 
         let path = dir.join("billing-api-collection-id.ferrox.json");
         let body = tokio::fs::read_to_string(&path).await.unwrap();

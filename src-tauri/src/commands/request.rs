@@ -1,4 +1,7 @@
-use crate::db::{models::{FeroxRequest, FeroxResponse}, Db};
+use crate::db::{
+    models::{FeroxRequest, FeroxResponse},
+    Db,
+};
 use crate::error::AppError;
 use crate::{history, http};
 use tauri::State;

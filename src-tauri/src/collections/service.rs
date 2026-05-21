@@ -1,5 +1,8 @@
 use crate::collections::{file_store, repository};
-use crate::db::{models::{Collection, Request}, Db};
+use crate::db::{
+    models::{Collection, Request},
+    Db,
+};
 use crate::error::AppError;
 use uuid::Uuid;
 
@@ -7,9 +10,15 @@ pub async fn get_collections(db: &Db) -> Result<Vec<Collection>, AppError> {
     repository::list_collections(db.pool()).await
 }
 
-pub async fn create_collection(db: &Db, name: String, parent_id: Option<String>) -> Result<Collection, AppError> {
+pub async fn create_collection(
+    db: &Db,
+    name: String,
+    parent_id: Option<String>,
+) -> Result<Collection, AppError> {
     if name.trim().is_empty() {
-        return Err(AppError::Validation("collection name is required".to_owned()));
+        return Err(AppError::Validation(
+            "collection name is required".to_owned(),
+        ));
     }
     let now = now_seconds();
     let collection = Collection {
@@ -28,9 +37,12 @@ pub async fn create_collection(db: &Db, name: String, parent_id: Option<String>)
 
 pub async fn update_collection(db: &Db, id: String, name: String) -> Result<Collection, AppError> {
     if name.trim().is_empty() {
-        return Err(AppError::Validation("collection name is required".to_owned()));
+        return Err(AppError::Validation(
+            "collection name is required".to_owned(),
+        ));
     }
-    let collection = repository::update_collection_name(db.pool(), &id, name.trim(), now_seconds()).await?;
+    let collection =
+        repository::update_collection_name(db.pool(), &id, name.trim(), now_seconds()).await?;
     sync_collection_file(db, &collection.id).await?;
     Ok(collection)
 }

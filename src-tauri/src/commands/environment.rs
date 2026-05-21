@@ -1,4 +1,7 @@
-use crate::db::{models::{EnvVariable, Environment}, Db};
+use crate::db::{
+    models::{EnvVariable, Environment},
+    Db,
+};
 use crate::environments::service;
 use crate::error::AppError;
 use tauri::State;
@@ -14,7 +17,11 @@ pub async fn create_environment(name: String, db: State<'_, Db>) -> Result<Envir
 }
 
 #[tauri::command]
-pub async fn update_environment(id: String, name: String, db: State<'_, Db>) -> Result<(), AppError> {
+pub async fn update_environment(
+    id: String,
+    name: String,
+    db: State<'_, Db>,
+) -> Result<(), AppError> {
     service::update_environment(&db, id, name).await
 }
 
@@ -29,7 +36,11 @@ pub async fn set_active_environment(id: Option<String>, db: State<'_, Db>) -> Re
 }
 
 #[tauri::command]
-pub async fn upsert_env_variable(env_id: String, variable: EnvVariable, db: State<'_, Db>) -> Result<EnvVariable, AppError> {
+pub async fn upsert_env_variable(
+    env_id: String,
+    variable: EnvVariable,
+    db: State<'_, Db>,
+) -> Result<EnvVariable, AppError> {
     service::upsert_env_variable(&db, env_id, variable).await
 }
 

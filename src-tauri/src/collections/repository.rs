@@ -39,7 +39,12 @@ pub async fn insert_collection(pool: &SqlitePool, collection: &Collection) -> Re
     Ok(())
 }
 
-pub async fn update_collection_name(pool: &SqlitePool, id: &str, name: &str, updated_at: i64) -> Result<Collection, AppError> {
+pub async fn update_collection_name(
+    pool: &SqlitePool,
+    id: &str,
+    name: &str,
+    updated_at: i64,
+) -> Result<Collection, AppError> {
     sqlx::query("UPDATE collections SET name = ?, updated_at = ? WHERE id = ?")
         .bind(name)
         .bind(updated_at)
@@ -76,7 +81,10 @@ pub async fn delete_collection(pool: &SqlitePool, id: &str) -> Result<(), AppErr
     Ok(())
 }
 
-pub async fn list_requests(pool: &SqlitePool, collection_id: &str) -> Result<Vec<Request>, AppError> {
+pub async fn list_requests(
+    pool: &SqlitePool,
+    collection_id: &str,
+) -> Result<Vec<Request>, AppError> {
     let rows = sqlx::query(
         "SELECT id, collection_id, name, method, url, headers, body_type, body, auth_type, auth_config, sort_order, created_at, updated_at FROM requests WHERE collection_id = ? ORDER BY sort_order, name",
     )

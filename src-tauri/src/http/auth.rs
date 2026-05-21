@@ -2,7 +2,10 @@ use crate::db::models::{AuthType, FeroxRequest};
 use crate::error::AppError;
 use reqwest::{RequestBuilder, Url};
 
-pub fn apply_auth(builder: RequestBuilder, request: &FeroxRequest) -> Result<RequestBuilder, AppError> {
+pub fn apply_auth(
+    builder: RequestBuilder,
+    request: &FeroxRequest,
+) -> Result<RequestBuilder, AppError> {
     match request.auth_type {
         AuthType::None => Ok(builder),
         AuthType::OAuth2 => {
@@ -21,7 +24,8 @@ pub fn apply_auth(builder: RequestBuilder, request: &FeroxRequest) -> Result<Req
         AuthType::ApiKey => {
             let key = string_field(&request.auth_config, "key")?;
             let value = string_field(&request.auth_config, "value")?;
-            let placement = optional_string_field(&request.auth_config, "in").unwrap_or_else(|| "header".to_owned());
+            let placement = optional_string_field(&request.auth_config, "in")
+                .unwrap_or_else(|| "header".to_owned());
             if placement == "query" {
                 Ok(builder)
             } else {
@@ -36,7 +40,8 @@ pub fn apply_url_auth(mut url: Url, request: &FeroxRequest) -> Result<Url, AppEr
         return Ok(url);
     }
 
-    let placement = optional_string_field(&request.auth_config, "in").unwrap_or_else(|| "header".to_owned());
+    let placement =
+        optional_string_field(&request.auth_config, "in").unwrap_or_else(|| "header".to_owned());
     if placement != "query" {
         return Ok(url);
     }
@@ -85,6 +90,9 @@ mod tests {
 
         let url = apply_url_auth(Url::parse(&request.url).unwrap(), &request).unwrap();
 
-        assert_eq!(url.as_str(), "https://api.example.com/users?active=true&api_key=secret");
+        assert_eq!(
+            url.as_str(),
+            "https://api.example.com/users?active=true&api_key=secret"
+        );
     }
 }

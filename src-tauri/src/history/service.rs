@@ -1,9 +1,16 @@
-use crate::db::{models::{FeroxRequest, FeroxResponse, HistoryEntry, HttpMethod}, Db};
+use crate::db::{
+    models::{FeroxRequest, FeroxResponse, HistoryEntry, HttpMethod},
+    Db,
+};
 use crate::error::AppError;
 use crate::history::repository;
 use uuid::Uuid;
 
-pub async fn record_execution(db: &Db, request: &FeroxRequest, response: Option<&FeroxResponse>) -> Result<(), AppError> {
+pub async fn record_execution(
+    db: &Db,
+    request: &FeroxRequest,
+    response: Option<&FeroxResponse>,
+) -> Result<(), AppError> {
     let entry = HistoryEntry {
         id: Uuid::new_v4().to_string(),
         request_id: None,

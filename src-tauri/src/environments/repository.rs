@@ -3,9 +3,11 @@ use crate::error::AppError;
 use sqlx::{Row, SqlitePool};
 
 pub async fn list_environments(pool: &SqlitePool) -> Result<Vec<Environment>, AppError> {
-    let env_rows = sqlx::query("SELECT id, name, is_active, created_at, updated_at FROM environments ORDER BY name")
-        .fetch_all(pool)
-        .await?;
+    let env_rows = sqlx::query(
+        "SELECT id, name, is_active, created_at, updated_at FROM environments ORDER BY name",
+    )
+    .fetch_all(pool)
+    .await?;
     let mut environments = Vec::with_capacity(env_rows.len());
     for row in env_rows {
         let id: String = row.get("id");
@@ -22,7 +24,10 @@ pub async fn list_environments(pool: &SqlitePool) -> Result<Vec<Environment>, Ap
     Ok(environments)
 }
 
-pub async fn insert_environment(pool: &SqlitePool, environment: &Environment) -> Result<(), AppError> {
+pub async fn insert_environment(
+    pool: &SqlitePool,
+    environment: &Environment,
+) -> Result<(), AppError> {
     sqlx::query("INSERT INTO environments (id, name, is_active, created_at, updated_at) VALUES (?, ?, ?, ?, ?)")
         .bind(&environment.id)
         .bind(&environment.name)
@@ -34,7 +39,12 @@ pub async fn insert_environment(pool: &SqlitePool, environment: &Environment) ->
     Ok(())
 }
 
-pub async fn update_environment_name(pool: &SqlitePool, id: &str, name: &str, updated_at: i64) -> Result<(), AppError> {
+pub async fn update_environment_name(
+    pool: &SqlitePool,
+    id: &str,
+    name: &str,
+    updated_at: i64,
+) -> Result<(), AppError> {
     sqlx::query("UPDATE environments SET name = ?, updated_at = ? WHERE id = ?")
         .bind(name)
         .bind(updated_at)
@@ -54,7 +64,9 @@ pub async fn delete_environment(pool: &SqlitePool, id: &str) -> Result<(), AppEr
 
 pub async fn set_active_environment(pool: &SqlitePool, id: Option<&str>) -> Result<(), AppError> {
     let mut tx = pool.begin().await?;
-    sqlx::query("UPDATE environments SET is_active = 0").execute(&mut *tx).await?;
+    sqlx::query("UPDATE environments SET is_active = 0")
+        .execute(&mut *tx)
+        .await?;
     if let Some(id) = id {
         sqlx::query("UPDATE environments SET is_active = 1 WHERE id = ?")
             .bind(id)
@@ -90,7 +102,10 @@ pub async fn delete_variable(pool: &SqlitePool, id: &str) -> Result<(), AppError
     Ok(())
 }
 
-async fn list_variables(pool: &SqlitePool, environment_id: &str) -> Result<Vec<EnvVariable>, AppError> {
+async fn list_variables(
+    pool: &SqlitePool,
+    environment_id: &str,
+) -> Result<Vec<EnvVariable>, AppError> {
     let rows = sqlx::query(
         "SELECT id, environment_id, key, value, is_secret, is_enabled FROM env_variables WHERE environment_id = ? ORDER BY key",
     )

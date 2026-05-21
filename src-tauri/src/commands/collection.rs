@@ -1,5 +1,8 @@
 use crate::collections::service;
-use crate::db::{models::{Collection, Request}, Db};
+use crate::db::{
+    models::{Collection, Request},
+    Db,
+};
 use crate::error::AppError;
 use tauri::State;
 
@@ -9,12 +12,20 @@ pub async fn get_collections(db: State<'_, Db>) -> Result<Vec<Collection>, AppEr
 }
 
 #[tauri::command]
-pub async fn create_collection(name: String, parent_id: Option<String>, db: State<'_, Db>) -> Result<Collection, AppError> {
+pub async fn create_collection(
+    name: String,
+    parent_id: Option<String>,
+    db: State<'_, Db>,
+) -> Result<Collection, AppError> {
     service::create_collection(&db, name, parent_id).await
 }
 
 #[tauri::command]
-pub async fn update_collection(id: String, name: String, db: State<'_, Db>) -> Result<Collection, AppError> {
+pub async fn update_collection(
+    id: String,
+    name: String,
+    db: State<'_, Db>,
+) -> Result<Collection, AppError> {
     service::update_collection(&db, id, name).await
 }
 
@@ -24,7 +35,10 @@ pub async fn delete_collection(id: String, db: State<'_, Db>) -> Result<(), AppE
 }
 
 #[tauri::command]
-pub async fn get_requests(collection_id: String, db: State<'_, Db>) -> Result<Vec<Request>, AppError> {
+pub async fn get_requests(
+    collection_id: String,
+    db: State<'_, Db>,
+) -> Result<Vec<Request>, AppError> {
     service::get_requests(&db, collection_id).await
 }
 

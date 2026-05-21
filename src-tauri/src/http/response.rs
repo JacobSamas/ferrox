@@ -2,7 +2,10 @@ use crate::db::models::{FeroxResponse, KeyValue};
 use crate::error::AppError;
 use std::time::Instant;
 
-pub async fn parse_response(response: reqwest::Response, started_at: Instant) -> Result<FeroxResponse, AppError> {
+pub async fn parse_response(
+    response: reqwest::Response,
+    started_at: Instant,
+) -> Result<FeroxResponse, AppError> {
     let status = response.status();
     let headers = response
         .headers()

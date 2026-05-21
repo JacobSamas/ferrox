@@ -1,4 +1,7 @@
-use crate::db::{models::{EnvVariable, Environment}, Db};
+use crate::db::{
+    models::{EnvVariable, Environment},
+    Db,
+};
 use crate::environments::repository;
 use crate::error::AppError;
 use uuid::Uuid;
@@ -9,7 +12,9 @@ pub async fn get_environments(db: &Db) -> Result<Vec<Environment>, AppError> {
 
 pub async fn create_environment(db: &Db, name: String) -> Result<Environment, AppError> {
     if name.trim().is_empty() {
-        return Err(AppError::Validation("environment name is required".to_owned()));
+        return Err(AppError::Validation(
+            "environment name is required".to_owned(),
+        ));
     }
     let now = now_seconds();
     let environment = Environment {
@@ -26,7 +31,9 @@ pub async fn create_environment(db: &Db, name: String) -> Result<Environment, Ap
 
 pub async fn update_environment(db: &Db, id: String, name: String) -> Result<(), AppError> {
     if name.trim().is_empty() {
-        return Err(AppError::Validation("environment name is required".to_owned()));
+        return Err(AppError::Validation(
+            "environment name is required".to_owned(),
+        ));
     }
     repository::update_environment_name(db.pool(), &id, name.trim(), now_seconds()).await
 }
@@ -39,9 +46,15 @@ pub async fn set_active_environment(db: &Db, id: Option<String>) -> Result<(), A
     repository::set_active_environment(db.pool(), id.as_deref()).await
 }
 
-pub async fn upsert_env_variable(db: &Db, env_id: String, mut variable: EnvVariable) -> Result<EnvVariable, AppError> {
+pub async fn upsert_env_variable(
+    db: &Db,
+    env_id: String,
+    mut variable: EnvVariable,
+) -> Result<EnvVariable, AppError> {
     if variable.key.trim().is_empty() {
-        return Err(AppError::Validation("environment variable key is required".to_owned()));
+        return Err(AppError::Validation(
+            "environment variable key is required".to_owned(),
+        ));
     }
     if variable.id.trim().is_empty() {
         variable.id = Uuid::new_v4().to_string();
