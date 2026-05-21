@@ -11,7 +11,14 @@ pub async fn execute_request(
     client: State<'_, reqwest::Client>,
 ) -> Result<FeroxResponse, AppError> {
     let _ = env_id;
-    let response = http::executor::execute(&client, request.clone()).await?;
-    history::service::record_execution(&db, &request, Some(&response)).await?;
-    Ok(response)
+    match http::executor::execute(&client, request.clone()).await {
+        Ok(response) => {
+            history::service::record_execution(&db, &request, Some(&response)).await?;
+            Ok(response)
+        }
+        Err(error) => {
+            history::service::record_execution(&db, &request, None).await?;
+            Err(error)
+        }
+    }
 }

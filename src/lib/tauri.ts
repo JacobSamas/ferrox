@@ -30,9 +30,13 @@ export const api = {
   deleteRequest: (id: string) => invoke<void>('delete_request', { id }),
   getEnvironments: () => invoke<Environment[]>('get_environments'),
   createEnvironment: (name: string) => invoke<Environment>('create_environment', { name }),
+  updateEnvironment: (id: string, name: string) =>
+    invoke<void>('update_environment', { id, name }),
+  deleteEnvironment: (id: string) => invoke<void>('delete_environment', { id }),
   setActiveEnvironment: (id: string | null) => invoke<void>('set_active_environment', { id }),
   upsertEnvVariable: (envId: string, variable: EnvVariable) =>
     invoke<EnvVariable>('upsert_env_variable', { envId, variable }),
+  deleteEnvVariable: (id: string) => invoke<void>('delete_env_variable', { id }),
   getHistory: (limit: number | null = null) => invoke<HistoryEntry[]>('get_history', { limit }),
   clearHistory: () => invoke<void>('clear_history'),
 };

@@ -24,6 +24,17 @@ pub async fn create_environment(db: &Db, name: String) -> Result<Environment, Ap
     Ok(environment)
 }
 
+pub async fn update_environment(db: &Db, id: String, name: String) -> Result<(), AppError> {
+    if name.trim().is_empty() {
+        return Err(AppError::Validation("environment name is required".to_owned()));
+    }
+    repository::update_environment_name(db.pool(), &id, name.trim(), now_seconds()).await
+}
+
+pub async fn delete_environment(db: &Db, id: String) -> Result<(), AppError> {
+    repository::delete_environment(db.pool(), &id).await
+}
+
 pub async fn set_active_environment(db: &Db, id: Option<String>) -> Result<(), AppError> {
     repository::set_active_environment(db.pool(), id.as_deref()).await
 }
@@ -38,6 +49,10 @@ pub async fn upsert_env_variable(db: &Db, env_id: String, mut variable: EnvVaria
     variable.environment_id = env_id;
     repository::upsert_variable(db.pool(), &variable).await?;
     Ok(variable)
+}
+
+pub async fn delete_env_variable(db: &Db, id: String) -> Result<(), AppError> {
+    repository::delete_variable(db.pool(), &id).await
 }
 
 fn now_seconds() -> i64 {

@@ -69,7 +69,7 @@ pub enum BodyType {
     Binary,
 }
 
-#[derive(Debug, Serialize, Deserialize, Clone)]
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
 #[serde(rename_all = "snake_case")]
 pub enum AuthType {
     None,

@@ -1,6 +1,18 @@
 .response-headers {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  align-content: start;
   overflow: auto;
   padding: var(--space-3);
+}
+
+.response-headers-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
 }
 
 .response-header {

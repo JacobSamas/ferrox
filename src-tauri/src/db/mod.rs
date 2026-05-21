@@ -2,7 +2,7 @@ pub mod models;
 
 use crate::error::AppError;
 use sqlx::{migrate::Migrator, sqlite::SqlitePoolOptions, SqlitePool};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use tauri::{Manager, Runtime};
 
 static MIGRATOR: Migrator = sqlx::migrate!("./src/db/migrations");
@@ -10,6 +10,7 @@ static MIGRATOR: Migrator = sqlx::migrate!("./src/db/migrations");
 #[derive(Clone)]
 pub struct Db {
     pool: SqlitePool,
+    app_dir: PathBuf,
 }
 
 impl Db {
@@ -23,14 +24,26 @@ impl Db {
         let url = sqlite_url(&db_path);
         let pool = SqlitePoolOptions::new()
             .max_connections(5)
+            .after_connect(|connection, _meta| {
+                Box::pin(async move {
+                    sqlx::query("PRAGMA foreign_keys = ON")
+                        .execute(connection)
+                        .await?;
+                    Ok(())
+                })
+            })
             .connect(&url)
             .await?;
         MIGRATOR.run(&pool).await?;
-        Ok(Self { pool })
+        Ok(Self { pool, app_dir })
     }
 
     pub fn pool(&self) -> &SqlitePool {
         &self.pool
+    }
+
+    pub fn collections_dir(&self) -> PathBuf {
+        self.app_dir.join("collections")
     }
 }
 

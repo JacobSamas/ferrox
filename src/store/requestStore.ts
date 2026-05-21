@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { AuthType, BodyType, FeroxRequest, HttpMethod } from '../types/request';
+import type { AuthType, BodyType, FeroxRequest, HttpMethod, Request } from '../types/request';
 import type { KeyValue } from '../types/common';
 
 const initialRequest: FeroxRequest = {
@@ -21,8 +21,11 @@ const emptyPair = (): KeyValue => ({
 
 interface RequestState {
   activeRequest: FeroxRequest;
+  activeRequestName: string;
   queryParams: KeyValue[];
+  loadRequest: (request: Request) => void;
   setMethod: (method: HttpMethod) => void;
+  setName: (name: string) => void;
   setUrl: (url: string) => void;
   setBodyType: (bodyType: BodyType) => void;
   setBody: (body: string | null) => void;
@@ -38,8 +41,27 @@ interface RequestState {
 
 export const useRequestStore = create<RequestState>((set) => ({
   activeRequest: initialRequest,
+  activeRequestName: 'Untitled request',
   queryParams: [],
+  loadRequest: (request) =>
+    set(() => {
+      const parsed = splitUrlAndQueryParams(request.url);
+      return {
+        activeRequestName: request.name,
+        activeRequest: {
+          method: request.method,
+          url: parsed.url,
+          headers: request.headers,
+          body_type: request.body_type,
+          body: request.body,
+          auth_type: request.auth_type,
+          auth_config: request.auth_config,
+        },
+        queryParams: parsed.queryParams,
+      };
+    }),
   setMethod: (method) => set((state) => ({ activeRequest: { ...state.activeRequest, method } })),
+  setName: (name) => set({ activeRequestName: name }),
   setUrl: (url) => set((state) => ({ activeRequest: { ...state.activeRequest, url } })),
   setBodyType: (bodyType) =>
     set((state) => ({
@@ -107,3 +129,19 @@ export const useRequestStore = create<RequestState>((set) => ({
       },
     })),
 }));
+
+function splitUrlAndQueryParams(url: string): { url: string; queryParams: KeyValue[] } {
+  try {
+    const parsed = new URL(url);
+    const params = Array.from(parsed.searchParams.entries()).map(([key, value]) => ({
+      key,
+      value,
+      enabled: true,
+      description: null,
+    }));
+    parsed.search = '';
+    return { url: parsed.toString(), queryParams: params };
+  } catch {
+    return { url, queryParams: [] };
+  }
+}

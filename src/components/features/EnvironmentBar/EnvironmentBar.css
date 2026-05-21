@@ -2,7 +2,48 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  gap: var(--space-2);
   border-bottom: 1px solid var(--color-border-subtle);
   padding: 0 var(--space-3);
   background: var(--color-bg-surface);
+}
+
+.environment-editor {
+  display: grid;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--color-bg-surface);
+  padding: var(--space-3);
+}
+
+.environment-editor-title {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.environment-editor-header {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) auto auto;
+  gap: var(--space-2);
+}
+
+.environment-variable-row {
+  display: grid;
+  grid-template-columns: 28px minmax(120px, 1fr) minmax(160px, 2fr) auto 82px 34px;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.environment-variable-row input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--color-accent);
+}
+
+.environment-secret-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
 }

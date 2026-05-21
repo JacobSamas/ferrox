@@ -11,6 +11,13 @@ interface EnvironmentState {
 export const useEnvironmentStore = create<EnvironmentState>((set) => ({
   environments: [],
   activeEnvironmentId: null,
-  setEnvironments: (environments) => set({ environments }),
+  setEnvironments: (environments) =>
+    set((state) => ({
+      environments,
+      activeEnvironmentId:
+        environments.find((environment) => environment.id === state.activeEnvironmentId)?.id ??
+        environments.find((environment) => environment.is_active)?.id ??
+        state.activeEnvironmentId,
+    })),
   setActiveEnvironmentId: (id) => set({ activeEnvironmentId: id }),
 }));

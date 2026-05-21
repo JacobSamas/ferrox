@@ -34,6 +34,24 @@ pub async fn insert_environment(pool: &SqlitePool, environment: &Environment) ->
     Ok(())
 }
 
+pub async fn update_environment_name(pool: &SqlitePool, id: &str, name: &str, updated_at: i64) -> Result<(), AppError> {
+    sqlx::query("UPDATE environments SET name = ?, updated_at = ? WHERE id = ?")
+        .bind(name)
+        .bind(updated_at)
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+pub async fn delete_environment(pool: &SqlitePool, id: &str) -> Result<(), AppError> {
+    sqlx::query("DELETE FROM environments WHERE id = ?")
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
 pub async fn set_active_environment(pool: &SqlitePool, id: Option<&str>) -> Result<(), AppError> {
     let mut tx = pool.begin().await?;
     sqlx::query("UPDATE environments SET is_active = 0").execute(&mut *tx).await?;
@@ -61,6 +79,14 @@ pub async fn upsert_variable(pool: &SqlitePool, variable: &EnvVariable) -> Resul
     .bind(if variable.is_enabled { 1 } else { 0 })
     .execute(pool)
     .await?;
+    Ok(())
+}
+
+pub async fn delete_variable(pool: &SqlitePool, id: &str) -> Result<(), AppError> {
+    sqlx::query("DELETE FROM env_variables WHERE id = ?")
+        .bind(id)
+        .execute(pool)
+        .await?;
     Ok(())
 }
 

@@ -1,11 +1,54 @@
+.response-body-panel {
+  display: grid;
+  grid-template-rows: 42px 1fr;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--color-border-subtle);
+}
+
+.response-body-toolbar {
+  display: grid;
+  grid-template-columns: 120px minmax(160px, 1fr) 90px auto;
+  gap: var(--space-2);
+  align-items: center;
+  border-bottom: 1px solid var(--color-border-subtle);
+  padding: 0 var(--space-3);
+}
+
+.response-search-count {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  text-align: right;
+}
+
 .response-body {
   height: 100%;
   margin: 0;
   overflow: auto;
-  border-right: 1px solid var(--color-border-subtle);
   padding: var(--space-4);
   color: var(--color-text-primary);
   font-family: var(--font-mono);
   font-size: var(--font-size-sm);
   white-space: pre-wrap;
+}
+
+.json-token-key {
+  color: var(--color-info);
+}
+
+.json-token-string {
+  color: var(--color-success);
+}
+
+.json-token-number {
+  color: var(--color-warning);
+}
+
+.json-token-boolean,
+.json-token-null {
+  color: var(--color-method-patch);
+}
+
+.json-token-punctuation {
+  color: var(--color-text-secondary);
 }

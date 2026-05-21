@@ -1,7 +1,7 @@
 use crate::db::models::{BodyType, FeroxRequest, FeroxResponse, HttpMethod};
 use crate::error::AppError;
-use crate::http::{auth::apply_auth, response::parse_response};
-use reqwest::Method;
+use crate::http::{auth::{apply_auth, apply_url_auth}, response::parse_response};
+use reqwest::{Method, Url};
 use std::time::Instant;
 
 pub async fn execute(client: &reqwest::Client, request: FeroxRequest) -> Result<FeroxResponse, AppError> {
@@ -10,7 +10,10 @@ pub async fn execute(client: &reqwest::Client, request: FeroxRequest) -> Result<
     }
 
     let method = to_reqwest_method(&request.method);
-    let mut builder = client.request(method, request.url.trim());
+    let url = Url::parse(request.url.trim())
+        .map_err(|err| AppError::Validation(format!("invalid request URL: {err}")))?;
+    let url = apply_url_auth(url, &request)?;
+    let mut builder = client.request(method, url);
 
     for header in request.headers.iter().filter(|header| header.enabled) {
         if !header.key.trim().is_empty() {

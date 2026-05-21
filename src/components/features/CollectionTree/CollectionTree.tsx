@@ -1,35 +1,146 @@
-import { FolderPlus } from 'lucide-react';
-import { useEffect } from 'react';
+import { FolderPlus, Upload } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useCollections } from '../../../hooks/useCollections';
+import { importCollections } from '../../../lib/import';
 import { api } from '../../../lib/tauri';
 import { useCollectionStore } from '../../../store/collectionStore';
+import type { Collection, CollectionItem } from '../../../types/collection';
+import type { ImportedCollection } from '../../../lib/import';
 import { Button } from '../../ui/Button';
 import { CollectionNode } from './CollectionNode';
 import './CollectionTree.css';
 
 export function CollectionTree() {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
   const collections = useCollectionStore((state) => state.collections);
-  const { refresh } = useCollections();
+  const requestsByCollectionId = useCollectionStore((state) => state.requestsByCollectionId);
+  const activeCollectionId = useCollectionStore((state) => state.activeCollectionId);
+  const activeRequestId = useCollectionStore((state) => state.activeRequestId);
+  const { refresh, selectCollection, saveRequest } = useCollections();
 
   useEffect(() => {
     refresh().catch(() => undefined);
   }, [refresh]);
 
   async function createCollection() {
-    await api.createCollection('New collection');
+    const collection = await api.createCollection('New collection');
     await refresh();
+    await selectCollection(collection.id);
+  }
+
+  async function importSelectedFiles(files: File[]) {
+    setImportError(null);
+    try {
+      const importedCollections = importCollections(
+        await Promise.all(
+          files.map(async (file) => ({
+            name: file.name,
+            content: await file.text(),
+            relativePath: browserRelativePath(file),
+          })),
+        ),
+      );
+      for (const imported of importedCollections) {
+        await persistImportedCollection(imported);
+      }
+    } catch (error) {
+      setImportError(error instanceof Error ? error.message : String(error));
+    } finally {
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  }
+
+  async function persistImportedCollection(imported: ImportedCollection) {
+    const collection = await api.createCollection(imported.name);
+    await refresh();
+    await selectCollection(collection.id);
+    const now = Math.floor(Date.now() / 1000);
+    for (const [index, request] of imported.requests.entries()) {
+      await saveRequest({
+        ...request,
+        id: '',
+        collection_id: collection.id,
+        sort_order: index,
+        created_at: now,
+        updated_at: now,
+      });
+    }
+    await selectCollection(collection.id);
   }
 
   return (
     <div className="collection-tree">
-      <Button icon={<FolderPlus size={14} />} onClick={createCollection} type="button">
-        New
-      </Button>
+      <div className="collection-toolbar">
+        <Button icon={<FolderPlus size={14} />} onClick={createCollection} type="button">
+          New
+        </Button>
+        <Button
+          icon={<Upload size={14} />}
+          onClick={() => fileInputRef.current?.click()}
+          type="button"
+        >
+          Import
+        </Button>
+        <input
+          accept=".json,.bru,application/json"
+          className="collection-import-input"
+          onChange={(event) => {
+            const files = Array.from(event.target.files ?? []);
+            if (files.length > 0) {
+              importSelectedFiles(files).catch((error: unknown) =>
+                setImportError(error instanceof Error ? error.message : String(error)),
+              );
+            }
+          }}
+          multiple
+          ref={fileInputRef}
+          type="file"
+        />
+      </div>
+      {importError ? <div className="collection-import-error">{importError}</div> : null}
       <div className="collection-tree-list">
-        {collections.map((collection) => (
-          <CollectionNode collection={collection} key={collection.id} />
+        {buildCollectionTree(collections).map((item) => (
+          <CollectionNode
+            activeCollectionId={activeCollectionId}
+            activeRequestId={activeRequestId}
+            item={item}
+            key={item.collection.id}
+            requestsByCollectionId={requestsByCollectionId}
+          />
         ))}
       </div>
     </div>
   );
+}
+
+function browserRelativePath(file: File): string | undefined {
+  const withRelativePath = file as File & { webkitRelativePath?: string };
+  return withRelativePath.webkitRelativePath || undefined;
+}
+
+function buildCollectionTree(collections: Collection[]): CollectionItem[] {
+  const byParent = new Map<string, Collection[]>();
+  for (const collection of collections) {
+    const parentId = collection.parent_id ?? 'root';
+    byParent.set(parentId, [...(byParent.get(parentId) ?? []), collection]);
+  }
+
+  function build(parentId: string): CollectionItem[] {
+    return [...(byParent.get(parentId) ?? [])]
+      .sort(compareCollections)
+      .map((collection) => ({
+        collection,
+        children: build(collection.id),
+      }));
+  }
+
+  return build('root');
+}
+
+function compareCollections(first: Collection, second: Collection): number {
+  if (first.sort_order !== second.sort_order) return first.sort_order - second.sort_order;
+  return first.name.localeCompare(second.name);
 }

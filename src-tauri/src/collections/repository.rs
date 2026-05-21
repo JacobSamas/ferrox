@@ -87,6 +87,18 @@ pub async fn list_requests(pool: &SqlitePool, collection_id: &str) -> Result<Vec
     rows.into_iter().map(row_to_request).collect()
 }
 
+pub async fn get_request(pool: &SqlitePool, id: &str) -> Result<Request, AppError> {
+    let row = sqlx::query(
+        "SELECT id, collection_id, name, method, url, headers, body_type, body, auth_type, auth_config, sort_order, created_at, updated_at FROM requests WHERE id = ?",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await?
+    .ok_or_else(|| AppError::NotFound(format!("request {id}")))?;
+
+    row_to_request(row)
+}
+
 pub async fn upsert_request(pool: &SqlitePool, request: &Request) -> Result<(), AppError> {
     let headers = serde_json::to_string(&request.headers)?;
     let auth_config = serde_json::to_string(&request.auth_config)?;
