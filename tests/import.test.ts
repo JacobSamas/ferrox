@@ -326,6 +326,34 @@ body:json {
     });
   });
 
+  it('imports Postman collection variables', () => {
+    const imported = importCollection(
+      JSON.stringify({
+        info: { name: 'Variables API' },
+        variable: [
+          { key: 'baseUrl', value: 'https://api.example.com' },
+          { key: 'apiKey', value: 'secret', disabled: true },
+          { key: '', value: 'ignored' },
+        ],
+        item: [
+          {
+            name: 'List users',
+            request: {
+              method: 'GET',
+              url: '{{baseUrl}}/users',
+            },
+          },
+        ],
+      }),
+      'postman.json',
+    );
+
+    expect(imported.variables).toEqual([
+      { key: 'baseUrl', value: 'https://api.example.com', enabled: true },
+      { key: 'apiKey', value: 'secret', enabled: false },
+    ]);
+  });
+
   it('imports multiple Ferrox sidecar files as separate collections', () => {
     const imported = importCollections([
       {

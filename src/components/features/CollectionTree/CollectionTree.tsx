@@ -57,6 +57,20 @@ export function CollectionTree() {
     const collection = await api.createCollection(imported.name);
     await refresh();
     await selectCollection(collection.id);
+    if (imported.variables.length > 0) {
+      const environment = await api.createEnvironment(imported.name);
+      for (const variable of imported.variables) {
+        await api.upsertEnvVariable(environment.id, {
+          id: '',
+          environment_id: environment.id,
+          key: variable.key,
+          value: variable.value,
+          is_secret: looksSecret(variable.key),
+          is_enabled: variable.enabled,
+        });
+      }
+      await api.setActiveEnvironment(environment.id);
+    }
     const now = Math.floor(Date.now() / 1000);
     for (const [index, request] of imported.requests.entries()) {
       await saveRequest({
@@ -147,4 +161,8 @@ function buildCollectionTree(collections: Collection[]): CollectionItem[] {
 function compareCollections(first: Collection, second: Collection): number {
   if (first.sort_order !== second.sort_order) return first.sort_order - second.sort_order;
   return first.name.localeCompare(second.name);
+}
+
+function looksSecret(key: string): boolean {
+  return /token|secret|password|apikey|api_key|auth/i.test(key);
 }

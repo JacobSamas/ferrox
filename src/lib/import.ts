@@ -15,7 +15,14 @@ export interface ImportedRequest {
 
 export interface ImportedCollection {
   name: string;
+  variables: ImportedVariable[];
   requests: ImportedRequest[];
+}
+
+export interface ImportedVariable {
+  key: string;
+  value: string;
+  enabled: boolean;
 }
 
 export interface ImportFileInput {
@@ -101,6 +108,7 @@ export function importFiles(files: ImportFileInput[]): ImportedCollection {
 
   return {
     name: collectionName,
+    variables: [],
     requests,
   };
 }
@@ -108,6 +116,7 @@ export function importFiles(files: ImportFileInput[]): ImportedCollection {
 function importFerroxCollection(file: FerroxCollectionFile, fileName: string): ImportedCollection {
   return {
     name: file.collection.name.trim() || stripFerroxExtension(fileName),
+    variables: [],
     requests: file.requests.map((request) => ({
       name: request.name,
       method: normalizeMethod(request.method),
@@ -125,8 +134,19 @@ function importPostmanCollection(collection: PostmanCollection, fileName: string
   const collectionName = collection.info?.name?.trim() || stripExtension(fileName);
   return {
     name: collectionName,
+    variables: parsePostmanVariables(collection.variable),
     requests: flattenPostmanItems(collection.item ?? [], [], parsePostmanAuth(collection.auth)),
   };
+}
+
+function parsePostmanVariables(variables: PostmanVariable[] | undefined): ImportedVariable[] {
+  return (variables ?? [])
+    .filter((variable) => typeof variable.key === 'string' && variable.key.trim())
+    .map((variable) => ({
+      key: variable.key?.trim() ?? '',
+      value: typeof variable.value === 'string' ? variable.value : '',
+      enabled: variable.disabled !== true,
+    }));
 }
 
 function flattenPostmanItems(
@@ -273,6 +293,7 @@ function importBrunoRequest(raw: string, fileName: string): ImportedCollection {
 
   return {
     name: stripExtension(fileName),
+    variables: [],
     requests: [
       {
         name: meta.get('name') ?? stripExtension(fileName),
@@ -496,6 +517,7 @@ interface PostmanCollection {
     name?: string;
   };
   auth?: PostmanAuth;
+  variable?: PostmanVariable[];
   item?: PostmanItem[];
 }
 
@@ -558,6 +580,12 @@ interface PostmanAuth {
 interface PostmanAuthValue {
   key?: string;
   value?: unknown;
+}
+
+interface PostmanVariable {
+  key?: string;
+  value?: unknown;
+  disabled?: boolean;
 }
 
 interface FerroxCollectionFile {
