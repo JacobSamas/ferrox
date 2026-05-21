@@ -1,5 +1,6 @@
-import { Copy, FileText, Folder, FolderPlus, MoveDown, MoveUp, Trash2 } from 'lucide-react';
+import { Copy, Download, FileText, Folder, FolderPlus, MoveDown, MoveUp, Trash2 } from 'lucide-react';
 import { useCollections } from '../../../hooks/useCollections';
+import { buildCollectionExport, collectionExportFileName, downloadTextFile } from '../../../lib/export';
 import { api } from '../../../lib/tauri';
 import type { CollectionItem } from '../../../types/collection';
 import type { Request } from '../../../types/request';
@@ -45,6 +46,14 @@ export function CollectionNode({
     await selectCollection(child.id);
   }
 
+  async function exportCollection() {
+    const latestRequests = await api.getRequests(collection.id);
+    downloadTextFile(
+      collectionExportFileName(collection),
+      buildCollectionExport(collection, latestRequests),
+    );
+  }
+
   return (
     <div className="collection-node-group">
       <div className={isActive ? 'collection-node active' : 'collection-node'}>
@@ -61,6 +70,12 @@ export function CollectionNode({
           aria-label="Create child folder"
           icon={<FolderPlus size={13} />}
           onClick={createChildCollection}
+          type="button"
+        />
+        <Button
+          aria-label="Export collection"
+          icon={<Download size={13} />}
+          onClick={exportCollection}
           type="button"
         />
         <Button
