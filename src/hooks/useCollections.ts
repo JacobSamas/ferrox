@@ -82,6 +82,13 @@ export function useCollections() {
     [loadRequest, loadRequests, setActiveRequestId],
   );
 
+  const moveCollection = useCallback(
+    async (collectionId: string, direction: 'up' | 'down') => {
+      setCollections(await api.moveCollection(collectionId, direction));
+    },
+    [setCollections],
+  );
+
   const moveRequest = useCallback(
     async (requests: Request[], request: Request, direction: 'up' | 'down') => {
       const ordered = [...requests].sort(compareRequests);
@@ -113,6 +120,7 @@ export function useCollections() {
     saveRequest,
     deleteRequest,
     duplicateRequest,
+    moveCollection,
     moveRequest,
   };
 }

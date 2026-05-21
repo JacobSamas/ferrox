@@ -21,12 +21,13 @@ pub async fn create_collection(
         ));
     }
     let now = now_seconds();
+    let sort_order = next_collection_sort_order(db, parent_id.as_deref()).await?;
     let collection = Collection {
         id: Uuid::new_v4().to_string(),
         name: name.trim().to_owned(),
         description: None,
         parent_id,
-        sort_order: 0,
+        sort_order,
         created_at: now,
         updated_at: now,
     };
@@ -45,6 +46,48 @@ pub async fn update_collection(db: &Db, id: String, name: String) -> Result<Coll
         repository::update_collection_name(db.pool(), &id, name.trim(), now_seconds()).await?;
     sync_collection_file(db, &collection.id).await?;
     Ok(collection)
+}
+
+pub async fn move_collection(
+    db: &Db,
+    id: String,
+    direction: String,
+) -> Result<Vec<Collection>, AppError> {
+    let collections = repository::list_collections(db.pool()).await?;
+    let current = collections
+        .iter()
+        .find(|collection| collection.id == id)
+        .ok_or_else(|| AppError::NotFound(format!("collection {id}")))?;
+    let mut siblings = sibling_collections(&collections, current.parent_id.as_deref());
+    let current_index = siblings
+        .iter()
+        .position(|collection| collection.id == id)
+        .ok_or_else(|| AppError::NotFound(format!("collection {id}")))?;
+    let target_index = match direction.as_str() {
+        "up" if current_index > 0 => current_index - 1,
+        "down" if current_index + 1 < siblings.len() => current_index + 1,
+        "up" | "down" => return Ok(collections),
+        _ => {
+            return Err(AppError::Validation(
+                "collection move direction must be up or down".to_owned(),
+            ))
+        }
+    };
+
+    let moved = siblings.remove(current_index);
+    siblings.insert(target_index, moved);
+    for (index, collection) in siblings.iter().enumerate() {
+        repository::update_collection_sort_order(
+            db.pool(),
+            &collection.id,
+            index as i64,
+            now_seconds(),
+        )
+        .await?;
+        sync_collection_file(db, &collection.id).await?;
+    }
+
+    repository::list_collections(db.pool()).await
 }
 
 pub async fn delete_collection(db: &Db, id: String) -> Result<(), AppError> {
@@ -95,6 +138,31 @@ fn now_seconds() -> i64 {
         .unwrap_or(0)
 }
 
+async fn next_collection_sort_order(db: &Db, parent_id: Option<&str>) -> Result<i64, AppError> {
+    let collections = repository::list_collections(db.pool()).await?;
+    Ok(sibling_collections(&collections, parent_id)
+        .last()
+        .map(|collection| collection.sort_order + 1)
+        .unwrap_or(0))
+}
+
+fn sibling_collections(collections: &[Collection], parent_id: Option<&str>) -> Vec<Collection> {
+    let mut siblings = collections
+        .iter()
+        .filter(|collection| collection.parent_id.as_deref() == parent_id)
+        .cloned()
+        .collect::<Vec<_>>();
+    siblings.sort_by(compare_collections);
+    siblings
+}
+
+fn compare_collections(first: &Collection, second: &Collection) -> std::cmp::Ordering {
+    first
+        .sort_order
+        .cmp(&second.sort_order)
+        .then_with(|| first.name.cmp(&second.name))
+}
+
 fn descendant_collection_ids(collections: &[Collection], parent_id: &str) -> Vec<String> {
     let mut descendants = Vec::new();
     for collection in collections
@@ -126,13 +194,37 @@ mod tests {
         );
     }
 
+    #[test]
+    fn sorts_sibling_collections_by_order_then_name() {
+        let collections = vec![
+            collection_with_order("beta", None, 2),
+            collection_with_order("alpha", None, 2),
+            collection_with_order("first", None, 1),
+            collection_with_order("child", Some("first"), 0),
+        ];
+
+        let siblings = sibling_collections(&collections, None);
+
+        assert_eq!(
+            siblings
+                .into_iter()
+                .map(|collection| collection.id)
+                .collect::<Vec<_>>(),
+            vec!["first".to_owned(), "alpha".to_owned(), "beta".to_owned()]
+        );
+    }
+
     fn collection(id: &str, parent_id: Option<&str>) -> Collection {
+        collection_with_order(id, parent_id, 0)
+    }
+
+    fn collection_with_order(id: &str, parent_id: Option<&str>, sort_order: i64) -> Collection {
         Collection {
             id: id.to_owned(),
             name: id.to_owned(),
             description: None,
             parent_id: parent_id.map(ToOwned::to_owned),
-            sort_order: 0,
+            sort_order,
             created_at: 0,
             updated_at: 0,
         }

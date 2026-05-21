@@ -9,6 +9,8 @@ import './CollectionNode.css';
 
 interface CollectionNodeProps {
   item: CollectionItem;
+  siblingItems: CollectionItem[];
+  collectionIndex: number;
   requestsByCollectionId: Record<string, Request[]>;
   activeCollectionId: string | null;
   activeRequestId: string | null;
@@ -16,16 +18,26 @@ interface CollectionNodeProps {
 
 export function CollectionNode({
   item,
+  siblingItems,
+  collectionIndex,
   requestsByCollectionId,
   activeCollectionId,
   activeRequestId,
 }: CollectionNodeProps) {
-  const { duplicateRequest, moveRequest, refresh, selectCollection, selectRequest, deleteRequest } =
-    useCollections();
+  const {
+    deleteRequest,
+    duplicateRequest,
+    moveCollection,
+    moveRequest,
+    refresh,
+    selectCollection,
+    selectRequest,
+  } = useCollections();
   const { collection, children } = item;
   const requests = requestsByCollectionId[collection.id] ?? [];
   const isActive = collection.id === activeCollectionId;
   const orderedRequests = [...requests].sort(compareRequests);
+  const orderedChildren = [...children].sort(compareCollectionItems);
 
   async function renameCollection() {
     const name = window.prompt('Collection name', collection.name);
@@ -70,6 +82,20 @@ export function CollectionNode({
           aria-label="Create child folder"
           icon={<FolderPlus size={13} />}
           onClick={createChildCollection}
+          type="button"
+        />
+        <Button
+          aria-label="Move collection up"
+          disabled={collectionIndex === 0}
+          icon={<MoveUp size={13} />}
+          onClick={() => moveCollection(collection.id, 'up')}
+          type="button"
+        />
+        <Button
+          aria-label="Move collection down"
+          disabled={collectionIndex === siblingItems.length - 1}
+          icon={<MoveDown size={13} />}
+          onClick={() => moveCollection(collection.id, 'down')}
           type="button"
         />
         <Button
@@ -129,21 +155,30 @@ export function CollectionNode({
           {requests.length === 0 ? <span className="collection-empty">No saved requests</span> : null}
         </div>
       ) : null}
-      {children.length > 0 ? (
+      {orderedChildren.length > 0 ? (
         <div className="collection-child-list">
-          {children.map((child) => (
+          {orderedChildren.map((child, index) => (
             <CollectionNode
               activeCollectionId={activeCollectionId}
               activeRequestId={activeRequestId}
+              collectionIndex={index}
               item={child}
               key={child.collection.id}
               requestsByCollectionId={requestsByCollectionId}
+              siblingItems={orderedChildren}
             />
           ))}
         </div>
       ) : null}
     </div>
   );
+}
+
+function compareCollectionItems(first: CollectionItem, second: CollectionItem): number {
+  if (first.collection.sort_order !== second.collection.sort_order) {
+    return first.collection.sort_order - second.collection.sort_order;
+  }
+  return first.collection.name.localeCompare(second.collection.name);
 }
 
 function compareRequests(first: Request, second: Request): number {

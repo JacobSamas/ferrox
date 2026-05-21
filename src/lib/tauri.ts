@@ -27,6 +27,8 @@ export const api = {
     invoke<Collection>('create_collection', { name, parentId }),
   updateCollection: (id: string, name: string) =>
     invoke<Collection>('update_collection', { id, name }),
+  moveCollection: (id: string, direction: 'up' | 'down') =>
+    invoke<Collection[]>('move_collection', { id, direction }),
   deleteCollection: (id: string) => invoke<void>('delete_collection', { id }),
   getRequests: (collectionId: string) => invoke<Request[]>('get_requests', { collectionId }),
   saveRequest: (request: Request) => invoke<Request>('save_request', { request }),

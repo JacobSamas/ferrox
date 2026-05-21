@@ -54,6 +54,21 @@ pub async fn update_collection_name(
     get_collection(pool, id).await
 }
 
+pub async fn update_collection_sort_order(
+    pool: &SqlitePool,
+    id: &str,
+    sort_order: i64,
+    updated_at: i64,
+) -> Result<Collection, AppError> {
+    sqlx::query("UPDATE collections SET sort_order = ?, updated_at = ? WHERE id = ?")
+        .bind(sort_order)
+        .bind(updated_at)
+        .bind(id)
+        .execute(pool)
+        .await?;
+    get_collection(pool, id).await
+}
+
 pub async fn get_collection(pool: &SqlitePool, id: &str) -> Result<Collection, AppError> {
     let row = sqlx::query(
         "SELECT id, name, description, parent_id, sort_order, created_at, updated_at FROM collections WHERE id = ?",

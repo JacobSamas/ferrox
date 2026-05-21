@@ -71,6 +71,8 @@ export function CollectionTree() {
     await selectCollection(collection.id);
   }
 
+  const collectionItems = buildCollectionTree(collections);
+
   return (
     <div className="collection-tree">
       <div className="collection-toolbar">
@@ -102,13 +104,15 @@ export function CollectionTree() {
       </div>
       {importError ? <div className="collection-import-error">{importError}</div> : null}
       <div className="collection-tree-list">
-        {buildCollectionTree(collections).map((item) => (
+        {collectionItems.map((item, index) => (
           <CollectionNode
             activeCollectionId={activeCollectionId}
             activeRequestId={activeRequestId}
+            collectionIndex={index}
             item={item}
             key={item.collection.id}
             requestsByCollectionId={requestsByCollectionId}
+            siblingItems={collectionItems}
           />
         ))}
       </div>

@@ -9,6 +9,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool {
         collection::get_collections,
         collection::create_collection,
         collection::update_collection,
+        collection::move_collection,
         collection::delete_collection,
         collection::get_requests,
         collection::save_request,

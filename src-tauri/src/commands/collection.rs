@@ -30,6 +30,15 @@ pub async fn update_collection(
 }
 
 #[tauri::command]
+pub async fn move_collection(
+    id: String,
+    direction: String,
+    db: State<'_, Db>,
+) -> Result<Vec<Collection>, AppError> {
+    service::move_collection(&db, id, direction).await
+}
+
+#[tauri::command]
 pub async fn delete_collection(id: String, db: State<'_, Db>) -> Result<(), AppError> {
     service::delete_collection(&db, id).await
 }
