@@ -19,6 +19,7 @@ export function buildExecutableRequest(
       value: interpolate(header.value, variables),
     })),
     body: buildBody(request, variables),
+    auth_config: interpolateAuthConfig(request.auth_config, variables),
   };
 }
 
@@ -51,4 +52,32 @@ function buildBody(request: FeroxRequest, variables: EnvVariable[]): string | nu
 
 export function buildEncodedFormBody(body: string | null): string {
   return encodeFormBody(body);
+}
+
+function interpolateAuthConfig(
+  value: Record<string, unknown>,
+  variables: EnvVariable[],
+): Record<string, unknown> {
+  const interpolated: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value)) {
+    interpolated[key] = interpolateUnknown(item, variables);
+  }
+  return interpolated;
+}
+
+function interpolateUnknown(value: unknown, variables: EnvVariable[]): unknown {
+  if (typeof value === 'string') return interpolate(value, variables);
+  if (Array.isArray(value)) return value.map((item) => interpolateUnknown(item, variables));
+  if (isRecord(value)) {
+    const interpolated: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) {
+      interpolated[key] = interpolateUnknown(item, variables);
+    }
+    return interpolated;
+  }
+  return value;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
 }

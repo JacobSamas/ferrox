@@ -37,4 +37,37 @@ describe('request helpers', () => {
 
     expect(buildEncodedFormBody(request.body)).toBe('email=dev%40example.com');
   });
+
+  it('interpolates auth config fields before execution', () => {
+    const request = buildExecutableRequest(
+      {
+        ...baseRequest,
+        auth_type: 'apikey',
+        auth_config: {
+          in: 'query',
+          key: 'api_key',
+          value: '{{apiKey}}',
+          nested: { token: '{{apiKey}}' },
+        },
+      },
+      [],
+      [
+        {
+          id: 'var-1',
+          environment_id: 'env-1',
+          key: 'apiKey',
+          value: 'secret-value',
+          is_secret: true,
+          is_enabled: true,
+        },
+      ],
+    );
+
+    expect(request.auth_config).toEqual({
+      in: 'query',
+      key: 'api_key',
+      value: 'secret-value',
+      nested: { token: 'secret-value' },
+    });
+  });
 });
