@@ -27,11 +27,13 @@ export function useRequest() {
     const validationError = validateRequest(executableRequest);
     if (validationError) {
       setError(validationError);
+      setResponse(null);
       return;
     }
 
     setIsLoading(true);
     setError(null);
+    setResponse(null);
     try {
       const response = await api.executeRequest(executableRequest, activeEnvironmentId, activeRequestId);
       setResponse(response);
