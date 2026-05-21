@@ -268,6 +268,64 @@ body:json {
     ]);
   });
 
+  it('inherits Postman collection and folder auth', () => {
+    const imported = importCollection(
+      JSON.stringify({
+        info: { name: 'Inherited Auth API' },
+        auth: {
+          type: 'bearer',
+          bearer: [{ key: 'token', value: '{{collectionToken}}' }],
+        },
+        item: [
+          {
+            name: 'Users',
+            item: [
+              {
+                name: 'List users',
+                request: {
+                  method: 'GET',
+                  url: 'https://api.example.com/users',
+                },
+              },
+            ],
+          },
+          {
+            name: 'Admin',
+            auth: {
+              type: 'apikey',
+              apikey: [
+                { key: 'key', value: 'X-Admin-Key' },
+                { key: 'value', value: '{{adminKey}}' },
+                { key: 'in', value: 'header' },
+              ],
+            },
+            item: [
+              {
+                name: 'List admins',
+                request: {
+                  method: 'GET',
+                  url: 'https://api.example.com/admins',
+                },
+              },
+            ],
+          },
+        ],
+      }),
+      'postman.json',
+    );
+
+    expect(imported.requests[0]).toMatchObject({
+      name: 'Users / List users',
+      auth_type: 'bearer',
+      auth_config: { token: '{{collectionToken}}' },
+    });
+    expect(imported.requests[1]).toMatchObject({
+      name: 'Admin / List admins',
+      auth_type: 'apikey',
+      auth_config: { key: 'X-Admin-Key', value: '{{adminKey}}', in: 'header' },
+    });
+  });
+
   it('imports multiple Ferrox sidecar files as separate collections', () => {
     const imported = importCollections([
       {

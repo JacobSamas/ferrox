@@ -125,25 +125,34 @@ function importPostmanCollection(collection: PostmanCollection, fileName: string
   const collectionName = collection.info?.name?.trim() || stripExtension(fileName);
   return {
     name: collectionName,
-    requests: flattenPostmanItems(collection.item ?? [], []),
+    requests: flattenPostmanItems(collection.item ?? [], [], parsePostmanAuth(collection.auth)),
   };
 }
 
-function flattenPostmanItems(items: PostmanItem[], path: string[]): ImportedRequest[] {
+function flattenPostmanItems(
+  items: PostmanItem[],
+  path: string[],
+  inheritedAuth: Pick<ImportedRequest, 'auth_type' | 'auth_config'>,
+): ImportedRequest[] {
   return items.flatMap((item) => {
+    const itemAuth = item.auth ? parsePostmanAuth(item.auth) : inheritedAuth;
     if (Array.isArray(item.item)) {
-      return flattenPostmanItems(item.item, [...path, item.name ?? 'Folder']);
+      return flattenPostmanItems(item.item, [...path, item.name ?? 'Folder'], itemAuth);
     }
 
     if (!item.request) return [];
     const name = [...path, item.name ?? 'Request'].join(' / ');
-    return [postmanRequestToImported(name, item.request)];
+    return [postmanRequestToImported(name, item.request, itemAuth)];
   });
 }
 
-function postmanRequestToImported(name: string, request: PostmanRequest): ImportedRequest {
+function postmanRequestToImported(
+  name: string,
+  request: PostmanRequest,
+  inheritedAuth: Pick<ImportedRequest, 'auth_type' | 'auth_config'>,
+): ImportedRequest {
   const method = normalizeMethod(request.method);
-  const auth = parsePostmanAuth(request.auth);
+  const auth = request.auth ? parsePostmanAuth(request.auth) : inheritedAuth;
   const body = parsePostmanBody(request.body);
 
   return {
@@ -486,12 +495,14 @@ interface PostmanCollection {
   info?: {
     name?: string;
   };
+  auth?: PostmanAuth;
   item?: PostmanItem[];
 }
 
 interface PostmanItem {
   name?: string;
   item?: PostmanItem[];
+  auth?: PostmanAuth;
   request?: PostmanRequest;
 }
 
