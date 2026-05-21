@@ -88,6 +88,7 @@ mod tests {
     use crate::db::models::{AuthType, BodyType};
 
     #[tokio::test]
+    #[ignore = "requires external network access to httpbin.org"]
     async fn sends_get_to_httpbin() {
         let client = crate::http::client::build_http_client().unwrap();
         let request = FeroxRequest {
