@@ -1,13 +1,18 @@
 import { RefreshCcw, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { formatDuration } from '../../../lib/format';
+import { parseHistoryRequest, parseHistoryResponse } from '../../../lib/history';
 import { api, type HistoryEntry } from '../../../lib/tauri';
+import { useRequestStore } from '../../../store/requestStore';
+import { useResponseStore } from '../../../store/responseStore';
 import { Button } from '../../ui/Button';
 import { Badge } from '../../ui/Badge';
 import './HistoryPanel.css';
 
 export function HistoryPanel() {
   const [entries, setEntries] = useState<HistoryEntry[]>([]);
+  const loadHistoryRequest = useRequestStore((state) => state.loadHistoryRequest);
+  const setResponse = useResponseStore((state) => state.setResponse);
 
   async function refresh() {
     setEntries(await api.getHistory(50));
@@ -43,7 +48,16 @@ export function HistoryPanel() {
       </div>
       <div className="history-list">
         {entries.map((entry) => (
-          <HistoryRow entry={entry} key={entry.id} />
+          <HistoryRow
+            entry={entry}
+            key={entry.id}
+            onOpen={() => {
+              const request = parseHistoryRequest(entry.request_snapshot);
+              if (!request) return;
+              loadHistoryRequest(request, requestNameFromEntry(entry));
+              setResponse(parseHistoryResponse(entry.response_snapshot));
+            }}
+          />
         ))}
         {entries.length === 0 ? <span className="history-empty">No requests yet</span> : null}
       </div>
@@ -53,11 +67,12 @@ export function HistoryPanel() {
 
 interface HistoryRowProps {
   entry: HistoryEntry;
+  onOpen: () => void;
 }
 
-function HistoryRow({ entry }: HistoryRowProps) {
+function HistoryRow({ entry, onOpen }: HistoryRowProps) {
   return (
-    <div className="history-row" title={entry.url}>
+    <button className="history-row" onClick={onOpen} title={entry.url} type="button">
       <div className="history-row-main">
         <Badge tone={statusTone(entry.status)}>{entry.method}</Badge>
         <span>{entry.url}</span>
@@ -66,7 +81,7 @@ function HistoryRow({ entry }: HistoryRowProps) {
         <span>{entry.status ?? 'ERR'}</span>
         <span>{entry.duration_ms === null ? '' : formatDuration(entry.duration_ms)}</span>
       </div>
-    </div>
+    </button>
   );
 }
 
@@ -76,4 +91,13 @@ function statusTone(status: number | null) {
   if (status < 400) return 'info';
   if (status < 500) return 'warning';
   return 'error';
+}
+
+function requestNameFromEntry(entry: HistoryEntry) {
+  try {
+    const url = new URL(entry.url);
+    return `${entry.method} ${url.pathname || '/'}`;
+  } catch {
+    return `${entry.method} ${entry.url}`;
+  }
 }

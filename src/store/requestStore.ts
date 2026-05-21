@@ -24,6 +24,7 @@ interface RequestState {
   activeRequestName: string;
   queryParams: KeyValue[];
   loadRequest: (request: Request) => void;
+  loadHistoryRequest: (request: FeroxRequest, name: string) => void;
   setMethod: (method: HttpMethod) => void;
   setName: (name: string) => void;
   setUrl: (url: string) => void;
@@ -56,6 +57,18 @@ export const useRequestStore = create<RequestState>((set) => ({
           body: request.body,
           auth_type: request.auth_type,
           auth_config: request.auth_config,
+        },
+        queryParams: parsed.queryParams,
+      };
+    }),
+  loadHistoryRequest: (request, name) =>
+    set(() => {
+      const parsed = splitUrlAndQueryParams(request.url);
+      return {
+        activeRequestName: name,
+        activeRequest: {
+          ...request,
+          url: parsed.url,
         },
         queryParams: parsed.queryParams,
       };

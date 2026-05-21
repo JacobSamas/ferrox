@@ -31,9 +31,24 @@
 .history-row {
   display: grid;
   gap: var(--space-1);
+  width: 100%;
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
   padding: var(--space-2);
   background: var(--color-bg-base);
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.history-row:hover {
+  border-color: var(--color-border-default);
+  background: var(--color-bg-surface);
+}
+
+.history-row:focus-visible {
+  border-color: var(--color-accent);
+  outline: none;
 }
 
 .history-row-main {
