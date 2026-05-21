@@ -10,7 +10,10 @@
     "tauri": "tauri",
     "lint": "eslint . --max-warnings=0",
     "format": "prettier --write .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check:frontend": "npm run lint && npm test -- --run && npm run build",
+    "check:rust": "cargo fmt --manifest-path src-tauri/Cargo.toml --check && cargo check --manifest-path src-tauri/Cargo.toml && cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings && cargo test --manifest-path src-tauri/Cargo.toml --lib",
+    "check": "npm run check:frontend && npm run check:rust"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.5.0",
