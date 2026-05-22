@@ -19,12 +19,15 @@ export function TabBar() {
   const setActiveCollectionId = useCollectionStore((state) => state.setActiveCollectionId);
   const setActiveRequestId = useCollectionStore((state) => state.setActiveRequestId);
   const setResponse = useResponseStore((state) => state.setResponse);
+  const loadTabResponse = useResponseStore((state) => state.loadTabResponse);
+  const setTabResponse = useResponseStore((state) => state.setTabResponse);
 
   function startNewRequest() {
     updateTabDraft(activeTabId, currentDraft());
-    addTab();
+    const tab = addTab();
     setActiveCollectionId(null);
     setActiveRequestId(null);
+    setTabResponse(tab.id, null);
     setResponse(null);
     newRequest();
   }
@@ -38,7 +41,7 @@ export function TabBar() {
     setActiveTabId(tabId);
     setActiveCollectionId(null);
     setActiveRequestId(null);
-    setResponse(null);
+    loadTabResponse(tabId);
   }
 
   return (

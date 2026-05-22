@@ -6,6 +6,7 @@ import { useCollectionStore } from '../store/collectionStore';
 import { useEnvironmentStore } from '../store/environmentStore';
 import { useRequestStore } from '../store/requestStore';
 import { useResponseStore } from '../store/responseStore';
+import { useTabStore } from '../store/tabStore';
 
 export function useRequest() {
   const [isLoading, setIsLoading] = useState(false);
@@ -16,7 +17,9 @@ export function useRequest() {
   const environments = useEnvironmentStore((state) => state.environments);
   const activeEnvironmentId = useEnvironmentStore((state) => state.activeEnvironmentId);
   const activeRequestId = useCollectionStore((state) => state.activeRequestId);
+  const activeTabId = useTabStore((state) => state.activeTabId);
   const setResponse = useResponseStore((state) => state.setResponse);
+  const setTabResponse = useResponseStore((state) => state.setTabResponse);
 
   async function execute() {
     if (loadingRef.current) return;
@@ -30,6 +33,7 @@ export function useRequest() {
     if (validationError) {
       setError(validationError);
       setResponse(null);
+      setTabResponse(activeTabId, null);
       return;
     }
 
@@ -37,9 +41,13 @@ export function useRequest() {
     setIsLoading(true);
     setError(null);
     setResponse(null);
+    setTabResponse(activeTabId, null);
     try {
       const response = await api.executeRequest(executableRequest, activeEnvironmentId, activeRequestId);
-      setResponse(response);
+      setTabResponse(activeTabId, response);
+      if (useTabStore.getState().activeTabId === activeTabId) {
+        setResponse(response);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {

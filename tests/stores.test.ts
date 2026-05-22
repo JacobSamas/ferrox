@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { useRequestStore } from '../src/store/requestStore';
+import { useResponseStore } from '../src/store/responseStore';
 import { useTabStore } from '../src/store/tabStore';
+import type { FeroxResponse } from '../src/types/response';
 
 describe('request store', () => {
   it('resets the active request for a new scratch request', () => {
@@ -55,5 +57,30 @@ describe('tab store', () => {
     expect(useTabStore.getState().tabs.find((item) => item.id === tab.id)?.title).toBe(
       'Create user',
     );
+  });
+});
+
+describe('response store', () => {
+  it('stores independent responses per tab', () => {
+    const response: FeroxResponse = {
+      status: 200,
+      status_text: 'OK',
+      headers: [],
+      body: '{}',
+      body_encoding: 'text',
+      body_size_bytes: 2,
+      duration_ms: 12,
+      is_json: true,
+    };
+
+    useResponseStore.getState().setTabResponse('scratch', response);
+    useResponseStore.getState().setTabResponse('scratch-1', null);
+    useResponseStore.getState().loadTabResponse('scratch');
+
+    expect(useResponseStore.getState().lastResponse).toEqual(response);
+
+    useResponseStore.getState().loadTabResponse('scratch-1');
+
+    expect(useResponseStore.getState().lastResponse).toBeNull();
   });
 });

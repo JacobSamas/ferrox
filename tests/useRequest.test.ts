@@ -7,6 +7,7 @@ import { useCollectionStore } from '../src/store/collectionStore';
 import { useEnvironmentStore } from '../src/store/environmentStore';
 import { useRequestStore } from '../src/store/requestStore';
 import { useResponseStore } from '../src/store/responseStore';
+import { useTabStore } from '../src/store/tabStore';
 import type { FeroxResponse } from '../src/types/response';
 
 vi.mock('../src/lib/tauri', () => ({
@@ -63,5 +64,40 @@ describe('useRequest', () => {
     await act(async () => {
       resolveResponse(response);
     });
+  });
+
+  it('stores late responses on the originating tab without replacing the active tab response', async () => {
+    let resolveResponse: (value: FeroxResponse) => void = () => undefined;
+    vi.mocked(api.executeRequest).mockReturnValue(
+      new Promise((resolve) => {
+        resolveResponse = resolve;
+      }),
+    );
+    useTabStore.setState({
+      tabs: [
+        { id: 'first', title: 'First', draft: useRequestStore.getState().currentDraft() },
+        { id: 'second', title: 'Second', draft: useRequestStore.getState().currentDraft() },
+      ],
+      activeTabId: 'first',
+    });
+    const activeResponse = { ...response, status: 201, status_text: 'Created' };
+    useResponseStore.getState().setResponse(activeResponse);
+    useResponseStore.getState().setTabResponse('second', activeResponse);
+
+    const { result } = renderHook(() => useRequest());
+
+    await act(async () => {
+      void result.current.execute();
+    });
+
+    useTabStore.setState({ activeTabId: 'second' });
+    useResponseStore.getState().loadTabResponse('second');
+
+    await act(async () => {
+      resolveResponse(response);
+    });
+
+    expect(useResponseStore.getState().responsesByTabId.first).toEqual(response);
+    expect(useResponseStore.getState().lastResponse).toEqual(activeResponse);
   });
 });
