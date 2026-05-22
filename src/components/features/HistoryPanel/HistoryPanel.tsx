@@ -35,6 +35,11 @@ export function HistoryPanel() {
     await refresh();
   }
 
+  async function deleteEntry(id: string) {
+    await api.deleteHistoryEntry(id);
+    await refresh();
+  }
+
   useEffect(() => {
     refresh().catch(() => undefined);
   }, []);
@@ -91,6 +96,7 @@ export function HistoryPanel() {
               setResponse(response);
               setTabResponse(activeTabId, response);
             }}
+            onDelete={() => deleteEntry(entry.id)}
           />
         ))}
         {entries.length === 0 ? <span className="history-empty">No requests yet</span> : null}
@@ -113,24 +119,35 @@ function historyEntryMatchesSearch(entry: HistoryEntry, term: string): boolean {
 
 interface HistoryRowProps {
   entry: HistoryEntry;
+  onDelete: () => void;
   onOpen: () => void;
 }
 
-function HistoryRow({ entry, onOpen }: HistoryRowProps) {
+function HistoryRow({ entry, onDelete, onOpen }: HistoryRowProps) {
   const executedAt = formatHistoryTimestamp(entry.executed_at);
 
   return (
-    <button className="history-row" onClick={onOpen} title={entry.url} type="button">
-      <div className="history-row-main">
-        <Badge tone={statusTone(entry.status)}>{entry.method}</Badge>
-        <span>{entry.url}</span>
-      </div>
-      <div className="history-row-meta">
-        <span>{executedAt}</span>
-        <span>{entry.status ?? 'ERR'}</span>
-        <span>{entry.duration_ms === null ? '' : formatDuration(entry.duration_ms)}</span>
-      </div>
-    </button>
+    <div className="history-row">
+      <button className="history-row-open" onClick={onOpen} title={entry.url} type="button">
+        <div className="history-row-main">
+          <Badge tone={statusTone(entry.status)}>{entry.method}</Badge>
+          <span>{entry.url}</span>
+        </div>
+        <div className="history-row-meta">
+          <span>{executedAt}</span>
+          <span>{entry.status ?? 'ERR'}</span>
+          <span>{entry.duration_ms === null ? '' : formatDuration(entry.duration_ms)}</span>
+        </div>
+      </button>
+      <Button
+        aria-label={`Delete history entry for ${entry.method} ${entry.url}`}
+        className="history-row-delete"
+        icon={<Trash2 size={13} />}
+        onClick={onDelete}
+        title="Delete history entry"
+        type="button"
+      />
+    </div>
   );
 }
 

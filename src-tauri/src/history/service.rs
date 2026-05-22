@@ -34,6 +34,10 @@ pub async fn clear_history(db: &Db) -> Result<(), AppError> {
     repository::clear_history(db.pool()).await
 }
 
+pub async fn delete_history_entry(db: &Db, id: &str) -> Result<(), AppError> {
+    repository::delete_history_entry(db.pool(), id).await
+}
+
 fn method_to_string(value: &HttpMethod) -> &'static str {
     match value {
         HttpMethod::Get => "GET",

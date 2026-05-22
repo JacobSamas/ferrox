@@ -15,3 +15,8 @@ pub async fn get_history(
 pub async fn clear_history(db: State<'_, Db>) -> Result<(), AppError> {
     service::clear_history(&db).await
 }
+
+#[tauri::command]
+pub async fn delete_history_entry(id: String, db: State<'_, Db>) -> Result<(), AppError> {
+    service::delete_history_entry(&db, &id).await
+}

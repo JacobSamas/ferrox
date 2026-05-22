@@ -22,6 +22,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool {
         environment::upsert_env_variable,
         environment::delete_env_variable,
         history::get_history,
-        history::clear_history
+        history::clear_history,
+        history::delete_history_entry
     ]
 }

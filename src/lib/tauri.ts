@@ -44,4 +44,5 @@ export const api = {
   deleteEnvVariable: (id: string) => invoke<void>('delete_env_variable', { id }),
   getHistory: (limit: number | null = null) => invoke<HistoryEntry[]>('get_history', { limit }),
   clearHistory: () => invoke<void>('clear_history'),
+  deleteHistoryEntry: (id: string) => invoke<void>('delete_history_entry', { id }),
 };

@@ -7,6 +7,7 @@ import { api, type HistoryEntry } from '../src/lib/tauri';
 vi.mock('../src/lib/tauri', () => ({
   api: {
     clearHistory: vi.fn(),
+    deleteHistoryEntry: vi.fn(),
     getHistory: vi.fn(),
   },
 }));
@@ -61,6 +62,7 @@ describe('HistoryPanel', () => {
     vi.clearAllMocks();
     vi.mocked(api.getHistory).mockResolvedValue(entries);
     vi.mocked(api.clearHistory).mockResolvedValue(undefined);
+    vi.mocked(api.deleteHistoryEntry).mockResolvedValue(undefined);
   });
 
   it('filters history by URL, status, and date', async () => {
@@ -89,5 +91,16 @@ describe('HistoryPanel', () => {
     });
 
     expect(screen.getByText('No matching history')).toBeTruthy();
+  });
+
+  it('deletes a single history entry', async () => {
+    render(<HistoryPanel />);
+
+    await waitFor(() => expect(screen.getByText('https://api.example.com/users')).toBeTruthy());
+
+    fireEvent.click(screen.getByLabelText('Delete history entry for GET https://api.example.com/users'));
+
+    await waitFor(() => expect(api.deleteHistoryEntry).toHaveBeenCalledWith('history-1'));
+    expect(api.clearHistory).not.toHaveBeenCalled();
   });
 });
