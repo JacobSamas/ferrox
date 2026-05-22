@@ -49,13 +49,19 @@
   align-items: center;
   gap: var(--space-1);
   opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
 }
 
 .collection-node:hover .collection-node-actions,
 .collection-node.active .collection-node-actions,
+.collection-node:focus-within .collection-node-actions,
 .collection-request:hover .collection-request-actions,
-.collection-request.active .collection-request-actions {
+.collection-request.active .collection-request-actions,
+.collection-request:focus-within .collection-request-actions {
   opacity: 1;
+  pointer-events: auto;
+  visibility: visible;
 }
 
 .collection-request-list {
