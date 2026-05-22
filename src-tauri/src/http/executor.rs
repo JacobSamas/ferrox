@@ -124,6 +124,11 @@ fn parse_url_encoded_fields(body: &str) -> Vec<KeyValue> {
 mod tests {
     use super::*;
     use crate::db::models::{AuthType, BodyType};
+    use std::{
+        io::{Read, Write},
+        net::{TcpListener, TcpStream},
+        thread,
+    };
 
     #[tokio::test]
     #[ignore = "requires external network access to httpbin.org"]
@@ -141,6 +146,24 @@ mod tests {
 
         let response = execute(&client, request).await.unwrap();
         assert_eq!(response.status, 200);
+    }
+
+    #[tokio::test]
+    async fn retains_cookies_between_requests() {
+        let server = CookieTestServer::start();
+        let client = crate::http::client::build_http_client().unwrap();
+
+        let first_response = execute(&client, test_get_request(server.url("/set")))
+            .await
+            .unwrap();
+        let second_response = execute(&client, test_get_request(server.url("/echo")))
+            .await
+            .unwrap();
+
+        server.join();
+        assert_eq!(first_response.status, 200);
+        assert_eq!(second_response.status, 200);
+        assert_eq!(second_response.body, "session=abc123");
     }
 
     #[test]
@@ -165,5 +188,85 @@ mod tests {
         assert_eq!(fields[0].value, "dev@example.com");
         assert_eq!(fields[1].key, "name");
         assert_eq!(fields[1].value, "Ferrox");
+    }
+
+    fn test_get_request(url: String) -> FeroxRequest {
+        FeroxRequest {
+            method: HttpMethod::Get,
+            url,
+            headers: Vec::new(),
+            body_type: BodyType::None,
+            body: None,
+            auth_type: AuthType::None,
+            auth_config: serde_json::json!({}),
+        }
+    }
+
+    struct CookieTestServer {
+        address: String,
+        handle: thread::JoinHandle<()>,
+    }
+
+    impl CookieTestServer {
+        fn start() -> Self {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let address = format!("localhost:{}", listener.local_addr().unwrap().port());
+            let handle = thread::spawn(move || {
+                for request_index in 0..2 {
+                    let (mut stream, _) = listener.accept().unwrap();
+                    let request = read_request(&mut stream);
+                    let body = if request_index == 0 {
+                        ""
+                    } else {
+                        request
+                            .lines()
+                            .find_map(|line| {
+                                let (name, value) = line.split_once(": ")?;
+                                name.eq_ignore_ascii_case("cookie").then_some(value)
+                            })
+                            .unwrap_or("")
+                    };
+                    let set_cookie = if request_index == 0 {
+                        "Set-Cookie: session=abc123; Path=/; HttpOnly\r\n"
+                    } else {
+                        ""
+                    };
+                    let response = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n{}\
+                         \r\n{}",
+                        body.len(),
+                        set_cookie,
+                        body
+                    );
+                    stream.write_all(response.as_bytes()).unwrap();
+                }
+            });
+
+            Self { address, handle }
+        }
+
+        fn url(&self, path: &str) -> String {
+            format!("http://{}{}", self.address, path)
+        }
+
+        fn join(self) {
+            self.handle.join().unwrap();
+        }
+    }
+
+    fn read_request(stream: &mut TcpStream) -> String {
+        let mut request = Vec::new();
+        let mut buffer = [0; 1024];
+        loop {
+            let read = stream.read(&mut buffer).unwrap();
+            if read == 0 {
+                break;
+            }
+            request.extend_from_slice(&buffer[..read]);
+            if request.windows(4).any(|window| window == b"\r\n\r\n") {
+                break;
+            }
+        }
+        String::from_utf8_lossy(&request).to_string()
     }
 }
