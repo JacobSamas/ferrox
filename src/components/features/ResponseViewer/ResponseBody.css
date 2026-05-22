@@ -8,7 +8,7 @@
 
 .response-body-toolbar {
   display: grid;
-  grid-template-columns: 120px minmax(160px, 1fr) 90px auto auto;
+  grid-template-columns: 120px minmax(120px, 1fr) minmax(72px, auto) auto auto;
   gap: var(--space-2);
   align-items: center;
   border-bottom: 1px solid var(--color-border-subtle);
@@ -29,6 +29,7 @@
   color: var(--color-text-primary);
   font-family: var(--font-mono);
   font-size: var(--font-size-sm);
+  line-height: 1.55;
   white-space: pre-wrap;
 }
 

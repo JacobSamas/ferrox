@@ -1,6 +1,8 @@
 .main-panel {
+  flex: 1 1 auto;
   display: grid;
   grid-template-rows: 36px auto 1fr;
+  width: 100%;
   min-width: 0;
   min-height: 0;
   background: var(--color-bg-base);

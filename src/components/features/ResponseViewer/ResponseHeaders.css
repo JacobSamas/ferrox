@@ -2,6 +2,7 @@
   display: grid;
   grid-template-rows: auto 1fr;
   align-content: start;
+  min-width: 0;
   overflow: auto;
   padding: var(--space-3);
 }
@@ -29,5 +30,12 @@
 .response-header code {
   color: var(--color-text-primary);
   font-family: var(--font-mono);
+  line-height: 1.45;
   word-break: break-word;
+}
+
+@media (max-width: 980px) {
+  .response-headers {
+    display: none;
+  }
 }

@@ -1,6 +1,7 @@
 .sidebar {
+  flex: 0 0 var(--sidebar-width);
   display: grid;
-  grid-template-rows: 36px minmax(180px, 1fr) minmax(180px, 1fr);
+  grid-template-rows: 36px minmax(160px, 1fr) minmax(160px, 0.75fr);
   width: var(--sidebar-width);
   min-width: var(--sidebar-width);
   height: 100%;

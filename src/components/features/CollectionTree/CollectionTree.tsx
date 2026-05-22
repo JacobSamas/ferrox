@@ -170,6 +170,11 @@ export function CollectionTree() {
             siblingItems={collectionItems}
           />
         ))}
+        {collectionItems.length === 0 ? (
+          <div className="collection-empty">
+            <span>No collections</span>
+          </div>
+        ) : null}
       </div>
     </div>
   );
