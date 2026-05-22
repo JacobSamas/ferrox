@@ -38,6 +38,22 @@ describe('validateRequest', () => {
     ).toBeNull();
   });
 
+  it('requires a selected binary request body file', () => {
+    expect(validateRequest({ ...request, body_type: 'binary', body: null })).toBe(
+      'Binary body file is required',
+    );
+  });
+
+  it('rejects invalid binary request bodies', () => {
+    expect(validateRequest({ ...request, body_type: 'binary', body: 'not-base64' })).toBe(
+      'Binary body is invalid',
+    );
+  });
+
+  it('accepts base64 binary request bodies', () => {
+    expect(validateRequest({ ...request, body_type: 'binary', body: 'AAEC' })).toBeNull();
+  });
+
   it('validates required auth fields before execution', () => {
     expect(validateRequest({ ...request, auth_type: 'bearer', auth_config: {} })).toBe(
       'Bearer token is required',

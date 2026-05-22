@@ -4,7 +4,7 @@ Ferrox is a local-first desktop API client built with Tauri v2, Rust, React, and
 
 ## Current Capabilities
 
-- Send HTTP requests with query params, headers, JSON/raw/form/multipart bodies, auth, and session cookies.
+- Send HTTP requests with query params, headers, JSON/raw/form/multipart/binary bodies, auth, and session cookies.
 - Auth modes: none, bearer, basic, API key in header or query, and OAuth2 bearer token.
 - Manage collections, nested folders, saved requests, request duplication, request ordering, and folder ordering.
 - Persist collections locally and export/import `.ferrox.json` files.

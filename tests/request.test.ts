@@ -65,6 +65,29 @@ describe('request helpers', () => {
     );
   });
 
+  it('keeps binary request bodies byte-safe before execution', () => {
+    const request = buildExecutableRequest(
+      {
+        ...baseRequest,
+        body_type: 'binary',
+        body: 'e3thcGlLZXl9fQ==',
+      },
+      [],
+      [
+        {
+          id: 'var-1',
+          environment_id: 'env-1',
+          key: 'apiKey',
+          value: 'secret-value',
+          is_secret: true,
+          is_enabled: true,
+        },
+      ],
+    );
+
+    expect(request.body).toBe('e3thcGlLZXl9fQ==');
+  });
+
   it('interpolates auth config fields before execution', () => {
     const request = buildExecutableRequest(
       {

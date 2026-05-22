@@ -1,3 +1,4 @@
+import { isValidBase64Body } from './binaryBody';
 import type { FeroxRequest } from '../types/request';
 
 export function validateRequest(request: FeroxRequest): string | null {
@@ -14,6 +15,11 @@ export function validateRequest(request: FeroxRequest): string | null {
     } catch {
       return 'JSON body is invalid';
     }
+  }
+
+  if (request.body_type === 'binary') {
+    if (!request.body?.trim()) return 'Binary body file is required';
+    if (!isValidBase64Body(request.body)) return 'Binary body is invalid';
   }
 
   const authError = validateAuthConfig(request);

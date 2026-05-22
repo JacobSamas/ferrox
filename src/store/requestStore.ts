@@ -116,7 +116,12 @@ export const useRequestStore = create<RequestState>((set, get) => ({
       activeRequest: {
         ...state.activeRequest,
         body_type: bodyType,
-        body: bodyType === 'none' || bodyType === 'binary' ? null : state.activeRequest.body,
+        body:
+          bodyType !== 'none' &&
+          bodyType !== 'binary' &&
+          state.activeRequest.body_type !== 'binary'
+            ? state.activeRequest.body
+            : null,
       },
     })),
   setBody: (body) =>

@@ -4,6 +4,7 @@ use crate::http::{
     auth::{apply_auth, apply_url_auth},
     response::parse_response,
 };
+use base64::{engine::general_purpose::STANDARD, Engine};
 use reqwest::{Method, Url};
 use std::time::Instant;
 
@@ -29,7 +30,7 @@ pub async fn execute(
 
     builder = apply_auth(builder, &request)?;
     builder = match request.body_type {
-        BodyType::None | BodyType::Binary => builder,
+        BodyType::None => builder,
         BodyType::Json => builder
             .header(reqwest::header::CONTENT_TYPE, "application/json")
             .body(request.body.unwrap_or_default()),
@@ -41,6 +42,7 @@ pub async fn execute(
             .body(encode_form_body(request.body.as_deref())?),
         BodyType::Multipart => builder.multipart(build_multipart_body(request.body.as_deref())),
         BodyType::Raw => builder.body(request.body.unwrap_or_default()),
+        BodyType::Binary => builder.body(decode_binary_body(request.body.as_deref())?),
     };
 
     let started_at = Instant::now();
@@ -92,6 +94,16 @@ fn encode_form_body(body: Option<&str>) -> Result<String, AppError> {
         }
     }
     Ok(url.query().unwrap_or_default().to_owned())
+}
+
+fn decode_binary_body(body: Option<&str>) -> Result<Vec<u8>, AppError> {
+    let Some(body) = body.filter(|value| !value.trim().is_empty()) else {
+        return Ok(Vec::new());
+    };
+
+    STANDARD
+        .decode(body.trim())
+        .map_err(|err| AppError::Validation(format!("binary request body must be base64: {err}")))
 }
 
 fn parse_body_fields(body: Option<&str>) -> Vec<KeyValue> {
@@ -188,6 +200,26 @@ mod tests {
         assert_eq!(fields[0].value, "dev@example.com");
         assert_eq!(fields[1].key, "name");
         assert_eq!(fields[1].value, "Ferrox");
+    }
+
+    #[test]
+    fn decodes_binary_request_body_from_base64() {
+        let body = decode_binary_body(Some("AJ+Slg==")).unwrap();
+
+        assert_eq!(body, vec![0, 159, 146, 150]);
+    }
+
+    #[test]
+    fn decodes_empty_binary_request_body() {
+        assert_eq!(decode_binary_body(None).unwrap(), Vec::<u8>::new());
+        assert_eq!(decode_binary_body(Some("   ")).unwrap(), Vec::<u8>::new());
+    }
+
+    #[test]
+    fn rejects_invalid_binary_request_body() {
+        let error = decode_binary_body(Some("not-base64")).unwrap_err();
+
+        assert!(matches!(error, AppError::Validation(message) if message.contains("base64")));
     }
 
     fn test_get_request(url: String) -> FeroxRequest {

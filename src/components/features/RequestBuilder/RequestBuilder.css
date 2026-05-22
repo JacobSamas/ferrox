@@ -117,3 +117,20 @@
   gap: var(--space-2);
   margin-bottom: var(--space-2);
 }
+
+.binary-body-editor {
+  display: grid;
+  max-width: 520px;
+  gap: var(--space-2);
+}
+
+.binary-body-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.binary-body-status {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}

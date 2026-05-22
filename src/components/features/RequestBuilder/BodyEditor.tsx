@@ -1,4 +1,5 @@
 import { X } from 'lucide-react';
+import { arrayBufferToBase64 } from '../../../lib/binaryBody';
 import { emptyFormField, parseFormBody, serializeFormBody } from '../../../lib/formBody';
 import { useRequestStore } from '../../../store/requestStore';
 import type { KeyValue } from '../../../types/common';
@@ -32,6 +33,15 @@ export function BodyEditor() {
     setBody(serializeFormBody(formFields.filter((_, itemIndex) => itemIndex !== index)));
   }
 
+  async function loadBinaryFile(file: File | null) {
+    if (!file) return;
+    setBody(arrayBufferToBase64(await file.arrayBuffer()));
+  }
+
+  function clearBinaryBody() {
+    setBody(null);
+  }
+
   return (
     <div>
       <div className="request-body-controls">
@@ -46,7 +56,24 @@ export function BodyEditor() {
           ))}
         </Select>
       </div>
-      {bodyType === 'form' || bodyType === 'multipart' ? (
+      {bodyType === 'binary' ? (
+        <div className="binary-body-editor">
+          <Input
+            aria-label="Binary body file"
+            key={body ? 'loaded' : 'empty'}
+            onChange={(event) => void loadBinaryFile(event.target.files?.[0] ?? null)}
+            type="file"
+          />
+          <div className="binary-body-actions">
+            <span className="binary-body-status">
+              {body ? 'Binary body loaded' : 'No binary body selected'}
+            </span>
+            <Button disabled={!body} onClick={clearBinaryBody} type="button">
+              Clear
+            </Button>
+          </div>
+        </div>
+      ) : bodyType === 'form' || bodyType === 'multipart' ? (
         <div className="key-value-editor">
           {formFields.map((field, index) => (
             <div className="key-value-row" key={index}>
