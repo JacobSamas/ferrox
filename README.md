@@ -11,7 +11,7 @@ Ferrox is a local-first desktop API client built with Tauri v2, Rust, React, and
 - Import Postman v2.1 collections, including nested folders, inherited auth, form bodies, API key placement, and collection variables.
 - Import Bruno `.bru` requests, including multi-file folders and common auth sections.
 - Import pasted cURL commands and copy active requests as cURL.
-- Manage environments and interpolate `{{variables}}` in URLs, headers, bodies, query params, and auth config.
+- Manage environments, import/export environment files, and interpolate `{{variables}}` in URLs, headers, bodies, query params, and auth config.
 - Browse request history and restore historical requests/responses.
 - Inspect responses with metadata, headers, pretty/raw body modes, JSON highlighting, search match highlighting, and copy actions.
 

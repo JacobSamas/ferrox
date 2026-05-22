@@ -1,6 +1,12 @@
-import { Save, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Download, Save, Trash2, Upload } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useEnvironments } from '../../../hooks/useEnvironments';
+import {
+  buildEnvironmentExport,
+  environmentExportFileName,
+  importEnvironment,
+} from '../../../lib/environmentExport';
+import { downloadTextFile } from '../../../lib/export';
 import { useEnvironmentStore } from '../../../store/environmentStore';
 import type { EnvVariable } from '../../../types/environment';
 import { Button } from '../../ui/Button';
@@ -9,9 +15,11 @@ import { Input } from '../../ui/Input';
 export function EnvironmentEditor() {
   const [draft, setDraft] = useState<EnvVariable>(emptyVariable(''));
   const [environmentName, setEnvironmentName] = useState('');
+  const [importError, setImportError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const environments = useEnvironmentStore((state) => state.environments);
   const activeEnvironmentId = useEnvironmentStore((state) => state.activeEnvironmentId);
-  const { activate, deleteVariable, rename, remove, upsertVariable } = useEnvironments();
+  const { activate, create, deleteVariable, rename, remove, upsertVariable } = useEnvironments();
   const activeEnvironment = environments.find((environment) => environment.id === activeEnvironmentId);
 
   useEffect(() => {
@@ -22,6 +30,26 @@ export function EnvironmentEditor() {
     return (
       <div className="environment-editor">
         <span className="environment-editor-title">No active environment</span>
+        <div className="environment-empty-actions">
+          <Button icon={<Upload size={14} />} onClick={() => fileInputRef.current?.click()} type="button">
+            Import
+          </Button>
+          <input
+            accept=".json,.env.json"
+            className="environment-import-input"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) {
+                importEnvironmentFile(file).catch((error: unknown) =>
+                  setImportError(error instanceof Error ? error.message : String(error)),
+                );
+              }
+            }}
+            ref={fileInputRef}
+            type="file"
+          />
+        </div>
+        {importError ? <span className="environment-import-error">{importError}</span> : null}
       </div>
     );
   }
@@ -46,6 +74,39 @@ export function EnvironmentEditor() {
     await activate(null);
   }
 
+  function exportEnvironment() {
+    if (!activeEnvironment) return;
+    downloadTextFile(
+      environmentExportFileName(activeEnvironment),
+      buildEnvironmentExport(activeEnvironment),
+    );
+  }
+
+  async function importEnvironmentFile(file: File) {
+    setImportError(null);
+    try {
+      const imported = importEnvironment(await file.text(), file.name);
+      const environment = await create(imported.name);
+      for (const variable of imported.variables) {
+        await upsertVariable(environment.id, {
+          id: '',
+          environment_id: environment.id,
+          key: variable.key,
+          value: variable.value,
+          is_secret: variable.is_secret,
+          is_enabled: variable.is_enabled,
+        });
+      }
+      await activate(environment.id);
+    } catch (error) {
+      setImportError(error instanceof Error ? error.message : String(error));
+    } finally {
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  }
+
   return (
     <div className="environment-editor">
       <div className="environment-editor-header">
@@ -57,10 +118,31 @@ export function EnvironmentEditor() {
         <Button icon={<Save size={14} />} onClick={renameEnvironment} type="button">
           Rename
         </Button>
+        <Button icon={<Upload size={14} />} onClick={() => fileInputRef.current?.click()} type="button">
+          Import
+        </Button>
+        <Button icon={<Download size={14} />} onClick={exportEnvironment} type="button">
+          Export
+        </Button>
         <Button icon={<Trash2 size={14} />} onClick={deleteEnvironment} type="button">
           Delete
         </Button>
+        <input
+          accept=".json,.env.json"
+          className="environment-import-input"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) {
+              importEnvironmentFile(file).catch((error: unknown) =>
+                setImportError(error instanceof Error ? error.message : String(error)),
+              );
+            }
+          }}
+          ref={fileInputRef}
+          type="file"
+        />
       </div>
+      {importError ? <span className="environment-import-error">{importError}</span> : null}
       <span className="environment-editor-title">Variables</span>
       {activeEnvironment.variables.map((variable) => (
         <VariableRow
