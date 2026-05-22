@@ -16,6 +16,7 @@ export function EnvironmentEditor() {
   const [draft, setDraft] = useState<EnvVariable>(emptyVariable(''));
   const [environmentName, setEnvironmentName] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
+  const [editorMessage, setEditorMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const environments = useEnvironmentStore((state) => state.environments);
   const activeEnvironmentId = useEnvironmentStore((state) => state.activeEnvironmentId);
@@ -56,22 +57,60 @@ export function EnvironmentEditor() {
 
   async function saveVariable(variable: EnvVariable) {
     if (!activeEnvironment) return;
-    await upsertVariable(activeEnvironment.id, variable);
-    if (!variable.id) {
-      setDraft(emptyVariable(activeEnvironment.id));
+    if (!variable.key.trim()) {
+      setEditorMessage('Variable name is required');
+      return;
+    }
+    setEditorMessage(null);
+    try {
+      await upsertVariable(activeEnvironment.id, { ...variable, key: variable.key.trim() });
+      if (!variable.id) {
+        setDraft(emptyVariable(activeEnvironment.id));
+      }
+      setEditorMessage('Variable saved');
+      window.setTimeout(() => setEditorMessage(null), 1600);
+    } catch (error) {
+      setEditorMessage(error instanceof Error ? error.message : String(error));
     }
   }
 
   async function renameEnvironment() {
     if (!activeEnvironment) return;
-    await rename(activeEnvironment.id, environmentName);
+    if (!environmentName.trim()) {
+      setEditorMessage('Environment name is required');
+      return;
+    }
+    setEditorMessage(null);
+    try {
+      await rename(activeEnvironment.id, environmentName.trim());
+      setEditorMessage('Environment renamed');
+      window.setTimeout(() => setEditorMessage(null), 1600);
+    } catch (error) {
+      setEditorMessage(error instanceof Error ? error.message : String(error));
+    }
   }
 
   async function deleteEnvironment() {
     if (!activeEnvironment) return;
-    if (!window.confirm(`Delete environment ${activeEnvironment.name}?`)) return;
-    await remove(activeEnvironment.id);
-    await activate(null);
+    if (!window.confirm(`Delete environment "${activeEnvironment.name}"?`)) return;
+    setEditorMessage(null);
+    try {
+      await remove(activeEnvironment.id);
+      await activate(null);
+    } catch (error) {
+      setEditorMessage(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  async function removeVariable(id: string) {
+    setEditorMessage(null);
+    try {
+      await deleteVariable(id);
+      setEditorMessage('Variable deleted');
+      window.setTimeout(() => setEditorMessage(null), 1600);
+    } catch (error) {
+      setEditorMessage(error instanceof Error ? error.message : String(error));
+    }
   }
 
   function exportEnvironment() {
@@ -98,6 +137,8 @@ export function EnvironmentEditor() {
         });
       }
       await activate(environment.id);
+      setEditorMessage('Environment imported');
+      window.setTimeout(() => setEditorMessage(null), 1600);
     } catch (error) {
       setImportError(error instanceof Error ? error.message : String(error));
     } finally {
@@ -143,10 +184,15 @@ export function EnvironmentEditor() {
         />
       </div>
       {importError ? <span className="environment-import-error">{importError}</span> : null}
+      {editorMessage ? (
+        <span className="environment-editor-message" role="status">
+          {editorMessage}
+        </span>
+      ) : null}
       <span className="environment-editor-title">Variables</span>
       {activeEnvironment.variables.map((variable) => (
         <VariableRow
-          onDelete={deleteVariable}
+          onDelete={removeVariable}
           key={variable.id}
           onSave={saveVariable}
           variable={variable}
@@ -154,7 +200,7 @@ export function EnvironmentEditor() {
       ))}
       <VariableRow
         onChange={setDraft}
-        onDelete={deleteVariable}
+        onDelete={removeVariable}
         onSave={saveVariable}
         variable={{ ...draft, environment_id: activeEnvironment.id }}
       />
@@ -218,7 +264,11 @@ function VariableRow({ variable, onSave, onDelete, onChange }: VariableRowProps)
       <Button
         disabled={!localVariable.id}
         icon={<Trash2 size={14} />}
-        onClick={() => onDelete(localVariable.id)}
+        onClick={() => {
+          if (window.confirm(`Delete variable "${localVariable.key || 'Untitled'}"?`)) {
+            onDelete(localVariable.id);
+          }
+        }}
         type="button"
       />
     </div>
