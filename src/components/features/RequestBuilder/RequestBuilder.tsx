@@ -1,5 +1,5 @@
 import { Copy, Save, Send, Upload } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useCollections } from '../../../hooks/useCollections';
 import { useRequest } from '../../../hooks/useRequest';
 import { useKeyboard } from '../../../hooks/useKeyboard';
@@ -33,6 +33,7 @@ export function RequestBuilder() {
   const [requestActionMessage, setRequestActionMessage] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isCurlCopied, setIsCurlCopied] = useState(false);
+  const [saveTargetCollectionId, setSaveTargetCollectionId] = useState('');
   const request = useRequestStore((state) => state.activeRequest);
   const requestName = useRequestStore((state) => state.activeRequestName);
   const queryParams = useRequestStore((state) => state.queryParams);
@@ -44,6 +45,7 @@ export function RequestBuilder() {
   const activeEnvironmentId = useEnvironmentStore((state) => state.activeEnvironmentId);
   const activeCollectionId = useCollectionStore((state) => state.activeCollectionId);
   const activeRequestId = useCollectionStore((state) => state.activeRequestId);
+  const collections = useCollectionStore((state) => state.collections);
   const requestsByCollectionId = useCollectionStore((state) => state.requestsByCollectionId);
   const setActiveCollectionId = useCollectionStore((state) => state.setActiveCollectionId);
   const setActiveRequestId = useCollectionStore((state) => state.setActiveRequestId);
@@ -54,27 +56,48 @@ export function RequestBuilder() {
   const { execute, isLoading, error } = useRequest();
   useKeyboard(execute);
 
+  const saveTargetCollections = useMemo(
+    () => [...collections].sort((first, second) => first.name.localeCompare(second.name)),
+    [collections],
+  );
+  const effectiveSaveCollectionId = activeCollectionId ?? saveTargetCollectionId;
   const savedRequest = activeCollectionId
     ? requestsByCollectionId[activeCollectionId]?.find((item) => item.id === activeRequestId)
     : undefined;
+  const isDetachedDraft = !activeCollectionId;
+
+  useEffect(() => {
+    if (!isDetachedDraft) return;
+    if (saveTargetCollections.length === 0) {
+      setSaveTargetCollectionId('');
+      return;
+    }
+    if (!saveTargetCollections.some((collection) => collection.id === saveTargetCollectionId)) {
+      setSaveTargetCollectionId(saveTargetCollections[0].id);
+    }
+  }, [isDetachedDraft, saveTargetCollectionId, saveTargetCollections]);
 
   async function saveCurrentRequest() {
-    if (!activeCollectionId) return;
+    if (!effectiveSaveCollectionId) return;
     const now = Math.floor(Date.now() / 1000);
+    const targetRequests = requestsByCollectionId[effectiveSaveCollectionId] ?? [];
+    const sortOrder = savedRequest
+      ? savedRequest.sort_order
+      : targetRequests.reduce((max, item) => Math.max(max, item.sort_order), 0) + 1;
     setIsSaving(true);
     setRequestActionMessage(null);
     try {
       await saveRequest({
         ...request,
         id: savedRequest?.id ?? '',
-        collection_id: activeCollectionId,
+        collection_id: effectiveSaveCollectionId,
         name: requestName.trim() || request.url || 'Untitled request',
         url: buildUrlWithParams(request.url, queryParams),
-        sort_order: savedRequest?.sort_order ?? 0,
+        sort_order: sortOrder,
         created_at: savedRequest?.created_at ?? now,
         updated_at: now,
       });
-      setRequestActionMessage('Request saved');
+      setRequestActionMessage(isDetachedDraft ? 'Request saved as new' : 'Request saved');
       window.setTimeout(() => setRequestActionMessage(null), 1600);
     } catch (err) {
       setRequestActionMessage(err instanceof Error ? err.message : String(err));
@@ -128,6 +151,25 @@ export function RequestBuilder() {
           placeholder="Request name"
           value={requestName}
         />
+        {isDetachedDraft ? (
+          <Select
+            aria-label="Save target collection"
+            disabled={saveTargetCollections.length === 0}
+            onChange={(event) => setSaveTargetCollectionId(event.target.value)}
+            title="Collection for Save As"
+            value={saveTargetCollectionId}
+          >
+            {saveTargetCollections.length === 0 ? (
+              <option value="">No collections</option>
+            ) : (
+              saveTargetCollections.map((collection) => (
+                <option key={collection.id} value={collection.id}>
+                  {collection.name}
+                </option>
+              ))
+            )}
+          </Select>
+        ) : null}
         <Button
           icon={<Upload size={14} />}
           onClick={() => setIsCurlImportOpen((value) => !value)}
@@ -137,13 +179,13 @@ export function RequestBuilder() {
           Import
         </Button>
         <Button
-          disabled={!activeCollectionId || isSaving}
+          disabled={!effectiveSaveCollectionId || isSaving}
           icon={<Save size={14} />}
           onClick={saveCurrentRequest}
-          title={activeCollectionId ? 'Save request' : 'Select a collection first'}
+          title={effectiveSaveCollectionId ? 'Save request' : 'Create a collection first'}
           type="button"
         >
-          {isSaving ? 'Saving' : 'Save'}
+          {isSaving ? 'Saving' : isDetachedDraft ? 'Save As' : 'Save'}
         </Button>
         <Button
           icon={<Copy size={14} />}
