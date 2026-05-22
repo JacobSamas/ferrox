@@ -1,5 +1,5 @@
 import { Check, Copy, Download } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { prettyJson } from '../../../lib/format';
 import { countMatches, segmentMatches, tokenizeJson } from '../../../lib/highlight';
 import { downloadResponseBody } from '../../../lib/responseExport';
@@ -28,6 +28,10 @@ export function ResponseBody({ response }: ResponseBodyProps) {
     response.is_json,
     viewMode,
   ]);
+
+  useEffect(() => {
+    setViewMode(response.is_json ? 'pretty' : 'raw');
+  }, [response.body_encoding, response.is_json]);
 
   async function copyBody() {
     await navigator.clipboard.writeText(isBinary ? response.body : body);
