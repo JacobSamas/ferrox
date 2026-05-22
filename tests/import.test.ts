@@ -31,7 +31,8 @@ describe('importCollection', () => {
     expect(imported.name).toBe('Payments API');
     expect(imported.requests).toHaveLength(1);
     expect(imported.requests[0]).toMatchObject({
-      name: 'Charges / Create charge',
+      name: 'Create charge',
+      folderPath: ['Charges'],
       method: 'POST',
       url: 'https://api.example.com/charges',
       body_type: 'json',
@@ -172,9 +173,10 @@ body:json {
 
     expect(imported.name).toBe('crm');
     expect(imported.requests).toHaveLength(2);
-    expect(imported.requests.map((request) => request.name)).toEqual([
-      'users / create-user / Create user',
-      'users / list-users / List users',
+    expect(imported.requests.map((request) => request.name)).toEqual(['Create user', 'List users']);
+    expect(imported.requests.map((request) => request.folderPath)).toEqual([
+      ['users', 'create-user'],
+      ['users', 'list-users'],
     ]);
     expect(imported.requests[0]).toMatchObject({
       method: 'POST',
@@ -347,12 +349,14 @@ body:json {
     );
 
     expect(imported.requests[0]).toMatchObject({
-      name: 'Users / List users',
+      name: 'List users',
+      folderPath: ['Users'],
       auth_type: 'bearer',
       auth_config: { token: '{{collectionToken}}' },
     });
     expect(imported.requests[1]).toMatchObject({
-      name: 'Admin / List admins',
+      name: 'List admins',
+      folderPath: ['Admin'],
       auth_type: 'apikey',
       auth_config: { key: 'X-Admin-Key', value: '{{adminKey}}', in: 'header' },
     });

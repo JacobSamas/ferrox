@@ -4,6 +4,7 @@ import { serializeFormBody } from './formBody';
 
 export interface ImportedRequest {
   name: string;
+  folderPath?: string[];
   method: HttpMethod;
   url: string;
   headers: KeyValue[];
@@ -96,9 +97,10 @@ export function importFiles(files: ImportFileInput[]): ImportedCollection {
   const requests = brunoFiles.flatMap((file) => {
     const imported = importCollection(file.content, file.name);
     const prefix = requestPathPrefix(file, collectionName);
+    const folderPath = prefix ? prefix.split(' / ') : undefined;
     return imported.requests.map((request) => ({
       ...request,
-      name: prefix ? `${prefix} / ${request.name}` : request.name,
+      folderPath: request.folderPath ?? folderPath,
     }));
   });
 
@@ -161,8 +163,8 @@ function flattenPostmanItems(
     }
 
     if (!item.request) return [];
-    const name = [...path, item.name ?? 'Request'].join(' / ');
-    return [postmanRequestToImported(name, item.request, itemAuth)];
+    const name = item.name ?? 'Request';
+    return [postmanRequestToImported(name, item.request, itemAuth, path)];
   });
 }
 
@@ -170,6 +172,7 @@ function postmanRequestToImported(
   name: string,
   request: PostmanRequest,
   inheritedAuth: Pick<ImportedRequest, 'auth_type' | 'auth_config'>,
+  folderPath?: string[],
 ): ImportedRequest {
   const method = normalizeMethod(request.method);
   const auth = request.auth ? parsePostmanAuth(request.auth) : inheritedAuth;
@@ -177,6 +180,7 @@ function postmanRequestToImported(
 
   return {
     name,
+    folderPath: folderPath && folderPath.length > 0 ? folderPath : undefined,
     method,
     url: postmanUrlToString(request.url),
     headers: parsePostmanHeaders(request.header),

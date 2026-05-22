@@ -63,6 +63,7 @@ export function CollectionTree() {
     const collection = await api.createCollection(imported.name);
     await refresh();
     await selectCollection(collection.id);
+    const folderIds = new Map<string, string>();
     if (imported.variables.length > 0) {
       const environment = await createEnvironment(imported.name);
       for (const variable of imported.variables) {
@@ -79,16 +80,50 @@ export function CollectionTree() {
     }
     const now = Math.floor(Date.now() / 1000);
     for (const [index, request] of imported.requests.entries()) {
+      const collectionId = await ensureImportedFolder(collection.id, request.folderPath, folderIds);
       await saveRequest({
-        ...request,
         id: '',
-        collection_id: collection.id,
+        collection_id: collectionId,
+        name: request.name,
+        method: request.method,
+        url: request.url,
+        headers: request.headers,
+        body_type: request.body_type,
+        body: request.body,
+        auth_type: request.auth_type,
+        auth_config: request.auth_config,
         sort_order: index,
         created_at: now,
         updated_at: now,
       });
     }
     await selectCollection(collection.id);
+  }
+
+  async function ensureImportedFolder(
+    rootCollectionId: string,
+    folderPath: string[] | undefined,
+    folderIds: Map<string, string>,
+  ): Promise<string> {
+    if (!folderPath || folderPath.length === 0) return rootCollectionId;
+
+    let parentId = rootCollectionId;
+    const parts: string[] = [];
+    for (const folderName of folderPath) {
+      const name = folderName.trim();
+      if (!name) continue;
+      parts.push(name);
+      const key = parts.join('/');
+      const existingId = folderIds.get(key);
+      if (existingId) {
+        parentId = existingId;
+        continue;
+      }
+      const folder = await api.createCollection(name, parentId);
+      folderIds.set(key, folder.id);
+      parentId = folder.id;
+    }
+    return parentId;
   }
 
   const collectionItems = buildCollectionTree(collections);
