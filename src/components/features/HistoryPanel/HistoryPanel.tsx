@@ -1,9 +1,12 @@
-import { RefreshCcw, Search, Trash2 } from 'lucide-react';
+import { Play, RefreshCcw, Search, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { formatDuration } from '../../../lib/format';
 import { parseHistoryRequest, parseHistoryResponse } from '../../../lib/history';
+import { buildExecutableRequest } from '../../../lib/request';
 import { api, type HistoryEntry } from '../../../lib/tauri';
+import { validateRequest } from '../../../lib/validate';
 import { useCollectionStore } from '../../../store/collectionStore';
+import { useEnvironmentStore } from '../../../store/environmentStore';
 import { useRequestStore } from '../../../store/requestStore';
 import { useResponseStore } from '../../../store/responseStore';
 import { useTabStore } from '../../../store/tabStore';
@@ -14,7 +17,11 @@ import './HistoryPanel.css';
 
 export function HistoryPanel() {
   const [entries, setEntries] = useState<HistoryEntry[]>([]);
+  const [replayError, setReplayError] = useState<string | null>(null);
+  const [replayingEntryId, setReplayingEntryId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const environments = useEnvironmentStore((state) => state.environments);
+  const activeEnvironmentId = useEnvironmentStore((state) => state.activeEnvironmentId);
   const loadHistoryRequest = useRequestStore((state) => state.loadHistoryRequest);
   const setResponse = useResponseStore((state) => state.setResponse);
   const setTabResponse = useResponseStore((state) => state.setTabResponse);
@@ -38,6 +45,40 @@ export function HistoryPanel() {
   async function deleteEntry(id: string) {
     await api.deleteHistoryEntry(id);
     await refresh();
+  }
+
+  async function replayEntry(entry: HistoryEntry) {
+    if (replayingEntryId) return;
+    const request = parseHistoryRequest(entry.request_snapshot);
+    if (!request) return;
+    const activeEnvironment = environments.find((environment) => environment.id === activeEnvironmentId);
+    const executableRequest = buildExecutableRequest(request, [], activeEnvironment?.variables ?? []);
+    const validationError = validateRequest(executableRequest);
+    const tabId = activeTabId;
+
+    setReplayError(null);
+    if (validationError) {
+      setReplayError(validationError);
+      setResponse(null);
+      setTabResponse(tabId, null);
+      return;
+    }
+
+    setReplayingEntryId(entry.id);
+    setResponse(null);
+    setTabResponse(tabId, null);
+    try {
+      const response = await api.executeRequest(executableRequest, activeEnvironmentId, entry.request_id);
+      setTabResponse(tabId, response);
+      if (useTabStore.getState().activeTabId === tabId) {
+        setResponse(response);
+      }
+    } catch (error) {
+      setReplayError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setReplayingEntryId(null);
+      window.dispatchEvent(new Event('ferrox:history-updated'));
+    }
   }
 
   useEffect(() => {
@@ -82,6 +123,11 @@ export function HistoryPanel() {
         />
       </label>
       <div className="history-list">
+        {replayError ? (
+          <div className="history-error" role="alert">
+            {replayError}
+          </div>
+        ) : null}
         {visibleEntries.map((entry) => (
           <HistoryRow
             entry={entry}
@@ -97,6 +143,8 @@ export function HistoryPanel() {
               setTabResponse(activeTabId, response);
             }}
             onDelete={() => deleteEntry(entry.id)}
+            onReplay={() => replayEntry(entry)}
+            replaying={replayingEntryId === entry.id}
           />
         ))}
         {entries.length === 0 ? <span className="history-empty">No requests yet</span> : null}
@@ -121,9 +169,11 @@ interface HistoryRowProps {
   entry: HistoryEntry;
   onDelete: () => void;
   onOpen: () => void;
+  onReplay: () => void;
+  replaying: boolean;
 }
 
-function HistoryRow({ entry, onDelete, onOpen }: HistoryRowProps) {
+function HistoryRow({ entry, onDelete, onOpen, onReplay, replaying }: HistoryRowProps) {
   const executedAt = formatHistoryTimestamp(entry.executed_at);
 
   return (
@@ -140,8 +190,17 @@ function HistoryRow({ entry, onDelete, onOpen }: HistoryRowProps) {
         </div>
       </button>
       <Button
+        aria-label={`Replay history entry for ${entry.method} ${entry.url}`}
+        className="history-row-action"
+        disabled={replaying}
+        icon={<Play size={13} />}
+        onClick={onReplay}
+        title="Replay history entry"
+        type="button"
+      />
+      <Button
         aria-label={`Delete history entry for ${entry.method} ${entry.url}`}
-        className="history-row-delete"
+        className="history-row-action"
         icon={<Trash2 size={13} />}
         onClick={onDelete}
         title="Delete history entry"

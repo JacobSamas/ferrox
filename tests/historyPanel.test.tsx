@@ -3,14 +3,27 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HistoryPanel } from '../src/components/features/HistoryPanel/HistoryPanel';
 import { api, type HistoryEntry } from '../src/lib/tauri';
+import type { FeroxResponse } from '../src/types/response';
 
 vi.mock('../src/lib/tauri', () => ({
   api: {
     clearHistory: vi.fn(),
     deleteHistoryEntry: vi.fn(),
+    executeRequest: vi.fn(),
     getHistory: vi.fn(),
   },
 }));
+
+const response: FeroxResponse = {
+  status: 200,
+  status_text: 'OK',
+  headers: [],
+  body: '{}',
+  body_encoding: 'text',
+  body_size_bytes: 2,
+  duration_ms: 10,
+  is_json: true,
+};
 
 const entries: HistoryEntry[] = [
   {
@@ -63,6 +76,7 @@ describe('HistoryPanel', () => {
     vi.mocked(api.getHistory).mockResolvedValue(entries);
     vi.mocked(api.clearHistory).mockResolvedValue(undefined);
     vi.mocked(api.deleteHistoryEntry).mockResolvedValue(undefined);
+    vi.mocked(api.executeRequest).mockResolvedValue(response);
   });
 
   it('filters history by URL, status, and date', async () => {
@@ -102,5 +116,17 @@ describe('HistoryPanel', () => {
 
     await waitFor(() => expect(api.deleteHistoryEntry).toHaveBeenCalledWith('history-1'));
     expect(api.clearHistory).not.toHaveBeenCalled();
+  });
+
+  it('replays a history entry', async () => {
+    render(<HistoryPanel />);
+
+    await waitFor(() => expect(screen.getByText('https://api.example.com/users')).toBeTruthy());
+
+    fireEvent.click(screen.getByLabelText('Replay history entry for GET https://api.example.com/users'));
+
+    await waitFor(() =>
+      expect(api.executeRequest).toHaveBeenCalledWith(entries[0].request_snapshot, null, null),
+    );
   });
 });
