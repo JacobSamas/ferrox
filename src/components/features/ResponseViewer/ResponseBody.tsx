@@ -21,6 +21,7 @@ export function ResponseBody({ response }: ResponseBodyProps) {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
   const isBinary = response.body_encoding === 'base64';
+  const imageMimeType = isBinary ? responseImageMimeType(response) : null;
   const body = responseBodyText(response, viewMode, isBinary);
   const matchCount = useMemo(() => countMatches(body, query), [body, query]);
   const tokens = useMemo(() => (!isBinary && response.is_json && viewMode === 'pretty' ? tokenizeJson(body) : null), [
@@ -76,15 +77,21 @@ export function ResponseBody({ response }: ResponseBodyProps) {
           Save
         </Button>
       </div>
-      <pre className="response-body">
-        {tokens
-          ? tokens.map((token, index) => (
-              <span className={`json-token json-token-${token.kind}`} key={`${index}-${token.kind}`}>
-                {renderSearchSegments(token.value, query, `${index}-${token.kind}`)}
-              </span>
-            ))
-          : renderSearchSegments(body, query, 'raw')}
-      </pre>
+      {imageMimeType ? (
+        <div className="response-image-preview">
+          <img alt="Response body preview" src={`data:${imageMimeType};base64,${response.body}`} />
+        </div>
+      ) : (
+        <pre className="response-body">
+          {tokens
+            ? tokens.map((token, index) => (
+                <span className={`json-token json-token-${token.kind}`} key={`${index}-${token.kind}`}>
+                  {renderSearchSegments(token.value, query, `${index}-${token.kind}`)}
+                </span>
+              ))
+            : renderSearchSegments(body, query, 'raw')}
+        </pre>
+      )}
     </div>
   );
 }
@@ -94,6 +101,15 @@ function responseBodyText(response: FeroxResponse, viewMode: BodyViewMode, isBin
     return `Binary response encoded as base64 (${response.body_size_bytes} bytes). Use Save to download the original body.`;
   }
   return viewMode === 'pretty' && response.is_json ? prettyJson(response.body) : response.body;
+}
+
+function responseImageMimeType(response: FeroxResponse): string | null {
+  const contentType = response.headers
+    .find((header) => header.key.toLowerCase() === 'content-type')
+    ?.value.split(';')[0]
+    ?.trim()
+    .toLowerCase();
+  return contentType?.startsWith('image/') ? contentType : null;
 }
 
 function renderSearchSegments(value: string, query: string, keyPrefix: string) {

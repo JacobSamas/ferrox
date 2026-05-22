@@ -42,6 +42,22 @@
   white-space: pre-wrap;
 }
 
+.response-image-preview {
+  display: grid;
+  min-height: 0;
+  overflow: auto;
+  place-items: center;
+  padding: var(--space-4);
+}
+
+.response-image-preview img {
+  max-width: 100%;
+  max-height: 100%;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  object-fit: contain;
+}
+
 .json-token-key {
   color: var(--color-info);
 }
