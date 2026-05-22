@@ -38,6 +38,14 @@ pub async fn delete_history_entry(db: &Db, id: &str) -> Result<(), AppError> {
     repository::delete_history_entry(db.pool(), id).await
 }
 
+pub async fn prune_history(db: &Db, retention_days: i64) -> Result<(), AppError> {
+    if retention_days <= 0 {
+        return Ok(());
+    }
+    let cutoff = now_seconds() - retention_days.clamp(1, 3650) * 24 * 60 * 60;
+    repository::delete_history_before(db.pool(), cutoff).await
+}
+
 fn method_to_string(value: &HttpMethod) -> &'static str {
     match value {
         HttpMethod::Get => "GET",

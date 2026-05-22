@@ -15,6 +15,7 @@ vi.mock('../src/lib/tauri', () => ({
     executeRequest: vi.fn(),
     getHistory: vi.fn(),
     getRequests: vi.fn(),
+    pruneHistory: vi.fn(),
     saveRequest: vi.fn(),
   },
 }));
@@ -114,8 +115,10 @@ describe('HistoryPanel', () => {
     vi.mocked(api.deleteHistoryEntry).mockResolvedValue(undefined);
     vi.mocked(api.executeRequest).mockResolvedValue(response);
     vi.mocked(api.getRequests).mockResolvedValue([savedRequest]);
+    vi.mocked(api.pruneHistory).mockResolvedValue(undefined);
     vi.mocked(api.saveRequest).mockResolvedValue(savedRequest);
     confirmSpy.mockReturnValue(true);
+    window.localStorage.clear();
     useCollectionStore.setState({
       collections,
       requestsByCollectionId: {
@@ -227,5 +230,18 @@ describe('HistoryPanel', () => {
     );
     expect(api.getRequests).toHaveBeenCalledWith('collection-1');
     expect(screen.getByText('History entry saved')).toBeTruthy();
+  });
+
+  it('prunes history when retention changes', async () => {
+    render(<HistoryPanel />);
+
+    await waitFor(() => expect(screen.getByText('https://api.example.com/users')).toBeTruthy());
+
+    fireEvent.change(screen.getByLabelText('History retention'), {
+      target: { value: '30' },
+    });
+
+    await waitFor(() => expect(api.pruneHistory).toHaveBeenCalledWith(30));
+    expect(window.localStorage.getItem('ferrox.history.retentionDays')).toBe('30');
   });
 });

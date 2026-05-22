@@ -45,4 +45,5 @@ export const api = {
   getHistory: (limit: number | null = null) => invoke<HistoryEntry[]>('get_history', { limit }),
   clearHistory: () => invoke<void>('clear_history'),
   deleteHistoryEntry: (id: string) => invoke<void>('delete_history_entry', { id }),
+  pruneHistory: (retentionDays: number) => invoke<void>('prune_history', { retentionDays }),
 };

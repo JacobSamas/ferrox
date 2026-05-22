@@ -20,6 +20,11 @@
   gap: var(--space-1);
 }
 
+.history-retention {
+  min-height: 30px;
+  width: 94px;
+}
+
 .history-search {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

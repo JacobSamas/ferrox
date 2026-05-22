@@ -16,11 +16,20 @@ import { Input } from '../../ui/Input';
 import { Select } from '../../ui/Select';
 import './HistoryPanel.css';
 
+const HISTORY_RETENTION_KEY = 'ferrox.history.retentionDays';
+const RETENTION_OPTIONS = [
+  { label: 'Forever', value: '0' },
+  { label: '7 days', value: '7' },
+  { label: '30 days', value: '30' },
+  { label: '90 days', value: '90' },
+] as const;
+
 export function HistoryPanel() {
   const [entries, setEntries] = useState<HistoryEntry[]>([]);
   const [historyActionMessage, setHistoryActionMessage] = useState<string | null>(null);
   const [replayError, setReplayError] = useState<string | null>(null);
   const [replayingEntryId, setReplayingEntryId] = useState<string | null>(null);
+  const [retentionDays, setRetentionDays] = useState(readHistoryRetention);
   const [saveTargetCollectionId, setSaveTargetCollectionId] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const environments = useEnvironmentStore((state) => state.environments);
@@ -43,6 +52,11 @@ export function HistoryPanel() {
 
   async function refresh() {
     setEntries(await api.getHistory(50));
+  }
+
+  function applyRetention(nextRetentionDays: string) {
+    setRetentionDays(nextRetentionDays);
+    window.localStorage.setItem(HISTORY_RETENTION_KEY, nextRetentionDays);
   }
 
   async function clear() {
@@ -119,8 +133,16 @@ export function HistoryPanel() {
   }
 
   useEffect(() => {
-    refresh().catch(() => undefined);
-  }, []);
+    async function loadHistory() {
+      const days = Number(retentionDays);
+      if (days > 0) {
+        await api.pruneHistory(days);
+      }
+      await refresh();
+    }
+
+    loadHistory().catch(() => undefined);
+  }, [retentionDays]);
 
   useEffect(() => {
     if (activeCollectionId) return;
@@ -147,6 +169,19 @@ export function HistoryPanel() {
       <div className="history-header">
         <span>{normalizedSearchTerm ? `${visibleEntries.length}/${entries.length} history` : 'History'}</span>
         <div className="history-actions">
+          <Select
+            aria-label="History retention"
+            className="history-retention"
+            onChange={(event) => applyRetention(event.target.value)}
+            title="History retention"
+            value={retentionDays}
+          >
+            {RETENTION_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
           <Button
             aria-label="Refresh history"
             icon={<RefreshCcw size={13} />}
@@ -329,4 +364,10 @@ function formatHistoryTimestamp(executedAt: number): string {
 
 function padDatePart(value: number): string {
   return String(value).padStart(2, '0');
+}
+
+function readHistoryRetention(): string {
+  const saved = window.localStorage.getItem(HISTORY_RETENTION_KEY);
+  if (!saved) return '0';
+  return RETENTION_OPTIONS.some((option) => option.value === saved) ? saved : '0';
 }

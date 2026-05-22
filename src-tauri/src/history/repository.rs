@@ -45,6 +45,14 @@ pub async fn delete_history_entry(pool: &SqlitePool, id: &str) -> Result<(), App
     Ok(())
 }
 
+pub async fn delete_history_before(pool: &SqlitePool, cutoff: i64) -> Result<(), AppError> {
+    sqlx::query("DELETE FROM history WHERE executed_at < ?")
+        .bind(cutoff)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
 fn row_to_history(row: sqlx::sqlite::SqliteRow) -> Result<HistoryEntry, AppError> {
     let request_snapshot: String = row.get("request_snapshot");
     let response_snapshot: Option<String> = row.get("response_snapshot");
