@@ -28,6 +28,9 @@ export function RequestBuilder() {
   const [isCurlImportOpen, setIsCurlImportOpen] = useState(false);
   const [curlImportValue, setCurlImportValue] = useState('');
   const [curlImportError, setCurlImportError] = useState<string | null>(null);
+  const [requestActionMessage, setRequestActionMessage] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isCurlCopied, setIsCurlCopied] = useState(false);
   const request = useRequestStore((state) => state.activeRequest);
   const requestName = useRequestStore((state) => state.activeRequestName);
   const queryParams = useRequestStore((state) => state.queryParams);
@@ -51,16 +54,26 @@ export function RequestBuilder() {
   async function saveCurrentRequest() {
     if (!activeCollectionId) return;
     const now = Math.floor(Date.now() / 1000);
-    await saveRequest({
-      ...request,
-      id: savedRequest?.id ?? '',
-      collection_id: activeCollectionId,
-      name: requestName.trim() || request.url || 'Untitled request',
-      url: buildUrlWithParams(request.url, queryParams),
-      sort_order: savedRequest?.sort_order ?? 0,
-      created_at: savedRequest?.created_at ?? now,
-      updated_at: now,
-    });
+    setIsSaving(true);
+    setRequestActionMessage(null);
+    try {
+      await saveRequest({
+        ...request,
+        id: savedRequest?.id ?? '',
+        collection_id: activeCollectionId,
+        name: requestName.trim() || request.url || 'Untitled request',
+        url: buildUrlWithParams(request.url, queryParams),
+        sort_order: savedRequest?.sort_order ?? 0,
+        created_at: savedRequest?.created_at ?? now,
+        updated_at: now,
+      });
+      setRequestActionMessage('Request saved');
+      window.setTimeout(() => setRequestActionMessage(null), 1600);
+    } catch (err) {
+      setRequestActionMessage(err instanceof Error ? err.message : String(err));
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   async function copyCurlCommand() {
@@ -70,7 +83,18 @@ export function RequestBuilder() {
       queryParams,
       activeEnvironment?.variables ?? [],
     );
-    await navigator.clipboard.writeText(buildCurlCommand(executableRequest));
+    setRequestActionMessage(null);
+    try {
+      await navigator.clipboard.writeText(buildCurlCommand(executableRequest));
+      setIsCurlCopied(true);
+      setRequestActionMessage('cURL copied');
+      window.setTimeout(() => {
+        setIsCurlCopied(false);
+        setRequestActionMessage(null);
+      }, 1600);
+    } catch (err) {
+      setRequestActionMessage(err instanceof Error ? err.message : String(err));
+    }
   }
 
   function importCurlCommand() {
@@ -102,13 +126,13 @@ export function RequestBuilder() {
           Import
         </Button>
         <Button
-          disabled={!activeCollectionId}
+          disabled={!activeCollectionId || isSaving}
           icon={<Save size={14} />}
           onClick={saveCurrentRequest}
           title={activeCollectionId ? 'Save request' : 'Select a collection first'}
           type="button"
         >
-          Save
+          {isSaving ? 'Saving' : 'Save'}
         </Button>
         <Button
           icon={<Copy size={14} />}
@@ -116,9 +140,14 @@ export function RequestBuilder() {
           title="Copy cURL"
           type="button"
         >
-          cURL
+          {isCurlCopied ? 'Copied' : 'cURL'}
         </Button>
       </div>
+      {requestActionMessage ? (
+        <div className="request-action-message" role="status">
+          {requestActionMessage}
+        </div>
+      ) : null}
       {isCurlImportOpen ? (
         <div className="request-curl-import">
           <textarea

@@ -82,6 +82,11 @@
   font-size: var(--font-size-sm);
 }
 
+.request-action-message {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
 .key-value-editor {
   display: grid;
   gap: var(--space-2);
