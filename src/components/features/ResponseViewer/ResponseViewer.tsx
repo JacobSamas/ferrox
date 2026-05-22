@@ -4,9 +4,10 @@ import { ResponseBody } from './ResponseBody';
 import { ResponseCookies } from './ResponseCookies';
 import { ResponseHeaders } from './ResponseHeaders';
 import { ResponseMeta } from './ResponseMeta';
+import { ResponseRaw } from './ResponseRaw';
 import './ResponseViewer.css';
 
-type ResponsePane = 'body' | 'headers' | 'cookies';
+type ResponsePane = 'body' | 'headers' | 'cookies' | 'raw';
 
 export function ResponseViewer() {
   const [activePane, setActivePane] = useState<ResponsePane>('body');
@@ -42,6 +43,13 @@ export function ResponseViewer() {
           >
             Cookies
           </button>
+          <button
+            className={activePane === 'raw' ? 'response-tab active' : 'response-tab'}
+            onClick={() => setActivePane('raw')}
+            type="button"
+          >
+            Raw
+          </button>
         </div>
       </div>
       <div className="response-content">
@@ -53,6 +61,9 @@ export function ResponseViewer() {
         </div>
         <div className={activePane === 'cookies' ? 'response-pane active' : 'response-pane'}>
           <ResponseCookies headers={response.headers} />
+        </div>
+        <div className={activePane === 'raw' ? 'response-pane active' : 'response-pane'}>
+          <ResponseRaw response={response} />
         </div>
       </div>
     </section>
