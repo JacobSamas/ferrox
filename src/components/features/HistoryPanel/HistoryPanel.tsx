@@ -5,6 +5,7 @@ import { parseHistoryRequest, parseHistoryResponse } from '../../../lib/history'
 import { api, type HistoryEntry } from '../../../lib/tauri';
 import { useRequestStore } from '../../../store/requestStore';
 import { useResponseStore } from '../../../store/responseStore';
+import { useTabStore } from '../../../store/tabStore';
 import { Button } from '../../ui/Button';
 import { Badge } from '../../ui/Badge';
 import './HistoryPanel.css';
@@ -13,6 +14,8 @@ export function HistoryPanel() {
   const [entries, setEntries] = useState<HistoryEntry[]>([]);
   const loadHistoryRequest = useRequestStore((state) => state.loadHistoryRequest);
   const setResponse = useResponseStore((state) => state.setResponse);
+  const setTabResponse = useResponseStore((state) => state.setTabResponse);
+  const activeTabId = useTabStore((state) => state.activeTabId);
 
   async function refresh() {
     setEntries(await api.getHistory(50));
@@ -63,8 +66,10 @@ export function HistoryPanel() {
             onOpen={() => {
               const request = parseHistoryRequest(entry.request_snapshot);
               if (!request) return;
+              const response = parseHistoryResponse(entry.response_snapshot);
               loadHistoryRequest(request, requestNameFromEntry(entry));
-              setResponse(parseHistoryResponse(entry.response_snapshot));
+              setResponse(response);
+              setTabResponse(activeTabId, response);
             }}
           />
         ))}
