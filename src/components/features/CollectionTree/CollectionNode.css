@@ -43,6 +43,21 @@
   color: var(--color-text-primary);
 }
 
+.collection-node-actions,
+.collection-request-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  opacity: 0;
+}
+
+.collection-node:hover .collection-node-actions,
+.collection-node.active .collection-node-actions,
+.collection-request:hover .collection-request-actions,
+.collection-request.active .collection-request-actions {
+  opacity: 1;
+}
+
 .collection-request-list {
   display: grid;
   gap: var(--space-1);
@@ -60,18 +75,6 @@
 .collection-request button:first-child {
   min-height: 26px;
   font-size: var(--font-size-sm);
-}
-
-.collection-request-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  opacity: 0;
-}
-
-.collection-request:hover .collection-request-actions,
-.collection-request.active .collection-request-actions {
-  opacity: 1;
 }
 
 .collection-empty {

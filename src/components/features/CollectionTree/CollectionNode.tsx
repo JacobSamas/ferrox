@@ -47,7 +47,7 @@ export function CollectionNode({
   }
 
   async function removeCollection() {
-    if (!window.confirm(`Delete ${collection.name}?`)) return;
+    if (!window.confirm(`Delete collection "${collection.name}" and its saved requests?`)) return;
     await api.deleteCollection(collection.id);
     await refresh();
   }
@@ -82,38 +82,40 @@ export function CollectionNode({
           <Folder size={14} />
           <span>{collection.name}</span>
         </button>
-        <Button
-          aria-label="Create child folder"
-          icon={<FolderPlus size={13} />}
-          onClick={createChildCollection}
-          type="button"
-        />
-        <Button
-          aria-label="Move collection up"
-          disabled={collectionIndex === 0}
-          icon={<MoveUp size={13} />}
-          onClick={() => moveCollection(collection.id, 'up')}
-          type="button"
-        />
-        <Button
-          aria-label="Move collection down"
-          disabled={collectionIndex === siblingItems.length - 1}
-          icon={<MoveDown size={13} />}
-          onClick={() => moveCollection(collection.id, 'down')}
-          type="button"
-        />
-        <Button
-          aria-label="Export collection"
-          icon={<Download size={13} />}
-          onClick={exportCollection}
-          type="button"
-        />
-        <Button
-          aria-label="Delete collection"
-          icon={<Trash2 size={13} />}
-          onClick={removeCollection}
-          type="button"
-        />
+        <div className="collection-node-actions">
+          <Button
+            aria-label="Create child folder"
+            icon={<FolderPlus size={13} />}
+            onClick={createChildCollection}
+            type="button"
+          />
+          <Button
+            aria-label="Move collection up"
+            disabled={collectionIndex === 0}
+            icon={<MoveUp size={13} />}
+            onClick={() => moveCollection(collection.id, 'up')}
+            type="button"
+          />
+          <Button
+            aria-label="Move collection down"
+            disabled={collectionIndex === siblingItems.length - 1}
+            icon={<MoveDown size={13} />}
+            onClick={() => moveCollection(collection.id, 'down')}
+            type="button"
+          />
+          <Button
+            aria-label="Export collection"
+            icon={<Download size={13} />}
+            onClick={exportCollection}
+            type="button"
+          />
+          <Button
+            aria-label="Delete collection"
+            icon={<Trash2 size={13} />}
+            onClick={removeCollection}
+            type="button"
+          />
+        </div>
       </div>
       {isActive ? (
         <div className="collection-request-list">
@@ -150,7 +152,11 @@ export function CollectionNode({
                 <Button
                   aria-label="Delete request"
                   icon={<Trash2 size={12} />}
-                  onClick={() => deleteRequest(request)}
+                  onClick={() => {
+                    if (window.confirm(`Delete request "${request.name}"?`)) {
+                      deleteRequest(request).catch(() => undefined);
+                    }
+                  }}
                   type="button"
                 />
               </div>
