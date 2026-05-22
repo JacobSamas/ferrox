@@ -1,4 +1,4 @@
-import { FolderPlus, Upload } from 'lucide-react';
+import { FolderPlus, Search, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useCollections } from '../../../hooks/useCollections';
 import { useEnvironments } from '../../../hooks/useEnvironments';
@@ -8,12 +8,14 @@ import { useCollectionStore } from '../../../store/collectionStore';
 import type { Collection, CollectionItem } from '../../../types/collection';
 import type { ImportedCollection } from '../../../lib/import';
 import { Button } from '../../ui/Button';
+import { Input } from '../../ui/Input';
 import { CollectionNode } from './CollectionNode';
 import './CollectionTree.css';
 
 export function CollectionTree() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
   const collections = useCollectionStore((state) => state.collections);
   const requestsByCollectionId = useCollectionStore((state) => state.requestsByCollectionId);
   const activeCollectionId = useCollectionStore((state) => state.activeCollectionId);
@@ -126,7 +128,11 @@ export function CollectionTree() {
     return parentId;
   }
 
+  const normalizedSearchTerm = searchTerm.trim().toLowerCase();
   const collectionItems = buildCollectionTree(collections);
+  const visibleCollectionItems = normalizedSearchTerm
+    ? filterCollectionItems(collectionItems, requestsByCollectionId, normalizedSearchTerm)
+    : collectionItems;
 
   return (
     <div className="collection-tree">
@@ -157,9 +163,18 @@ export function CollectionTree() {
           type="file"
         />
       </div>
+      <label className="collection-search">
+        <Search size={14} />
+        <Input
+          aria-label="Search collections and requests"
+          onChange={(event) => setSearchTerm(event.target.value)}
+          placeholder="Search collections and requests"
+          value={searchTerm}
+        />
+      </label>
       {importError ? <div className="collection-import-error">{importError}</div> : null}
       <div className="collection-tree-list">
-        {collectionItems.map((item, index) => (
+        {visibleCollectionItems.map((item, index) => (
           <CollectionNode
             activeCollectionId={activeCollectionId}
             activeRequestId={activeRequestId}
@@ -167,12 +182,18 @@ export function CollectionTree() {
             item={item}
             key={item.collection.id}
             requestsByCollectionId={requestsByCollectionId}
-            siblingItems={collectionItems}
+            searchTerm={normalizedSearchTerm}
+            siblingItems={visibleCollectionItems}
           />
         ))}
         {collectionItems.length === 0 ? (
           <div className="collection-empty">
             <span>No collections</span>
+          </div>
+        ) : null}
+        {collectionItems.length > 0 && visibleCollectionItems.length === 0 ? (
+          <div className="collection-empty">
+            <span>No matching collections or requests</span>
           </div>
         ) : null}
       </div>
@@ -207,6 +228,41 @@ function buildCollectionTree(collections: Collection[]): CollectionItem[] {
 function compareCollections(first: Collection, second: Collection): number {
   if (first.sort_order !== second.sort_order) return first.sort_order - second.sort_order;
   return first.name.localeCompare(second.name);
+}
+
+function filterCollectionItems(
+  items: CollectionItem[],
+  requestsByCollectionId: Record<string, { method: string; name: string; url: string }[]>,
+  term: string,
+): CollectionItem[] {
+  return items.flatMap((item) => {
+    const filteredChildren = filterCollectionItems(item.children, requestsByCollectionId, term);
+    const requests = requestsByCollectionId[item.collection.id] ?? [];
+    const matchesCollection = item.collection.name.toLowerCase().includes(term);
+    const matchesRequest = requests.some((request) => requestMatchesSearch(request, term));
+
+    if (!matchesCollection && !matchesRequest && filteredChildren.length === 0) {
+      return [];
+    }
+
+    return [
+      {
+        ...item,
+        children: filteredChildren,
+      },
+    ];
+  });
+}
+
+function requestMatchesSearch(
+  request: { method: string; name: string; url: string },
+  term: string,
+): boolean {
+  return (
+    request.name.toLowerCase().includes(term) ||
+    request.url.toLowerCase().includes(term) ||
+    request.method.toLowerCase().includes(term)
+  );
 }
 
 function looksSecret(key: string): boolean {

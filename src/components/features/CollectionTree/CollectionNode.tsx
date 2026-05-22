@@ -15,6 +15,7 @@ interface CollectionNodeProps {
   requestsByCollectionId: Record<string, Request[]>;
   activeCollectionId: string | null;
   activeRequestId: string | null;
+  searchTerm?: string;
 }
 
 export function CollectionNode({
@@ -24,6 +25,7 @@ export function CollectionNode({
   requestsByCollectionId,
   activeCollectionId,
   activeRequestId,
+  searchTerm = '',
 }: CollectionNodeProps) {
   const { collection, children } = item;
   const [draftName, setDraftName] = useState(collection.name);
@@ -41,6 +43,10 @@ export function CollectionNode({
   const requests = requestsByCollectionId[collection.id] ?? [];
   const isActive = collection.id === activeCollectionId;
   const orderedRequests = [...requests].sort(compareRequests);
+  const visibleRequests = searchTerm
+    ? orderedRequests.filter((request) => requestMatchesSearch(request, searchTerm))
+    : orderedRequests;
+  const shouldShowRequests = isActive || (searchTerm.length > 0 && visibleRequests.length > 0);
   const orderedChildren = [...children].sort(compareCollectionItems);
 
   function startRenaming() {
@@ -161,9 +167,9 @@ export function CollectionNode({
           />
         </div>
       </div>
-      {isActive ? (
+      {shouldShowRequests ? (
         <div className="collection-request-list">
-          {orderedRequests.map((request, index) => (
+          {visibleRequests.map((request, index) => (
             <div
               className={request.id === activeRequestId ? 'collection-request active' : 'collection-request'}
               key={request.id}
@@ -175,14 +181,14 @@ export function CollectionNode({
               <div className="collection-request-actions">
                 <Button
                   aria-label="Move request up"
-                  disabled={index === 0}
+                  disabled={searchTerm.length > 0 || index === 0}
                   icon={<MoveUp size={12} />}
                   onClick={() => moveRequest(orderedRequests, request, 'up')}
                   type="button"
                 />
                 <Button
                   aria-label="Move request down"
-                  disabled={index === orderedRequests.length - 1}
+                  disabled={searchTerm.length > 0 || index === visibleRequests.length - 1}
                   icon={<MoveDown size={12} />}
                   onClick={() => moveRequest(orderedRequests, request, 'down')}
                   type="button"
@@ -206,7 +212,9 @@ export function CollectionNode({
               </div>
             </div>
           ))}
-          {requests.length === 0 ? <span className="collection-empty">No saved requests</span> : null}
+          {!searchTerm && requests.length === 0 ? (
+            <span className="collection-empty">No saved requests</span>
+          ) : null}
         </div>
       ) : null}
       {orderedChildren.length > 0 ? (
@@ -219,6 +227,7 @@ export function CollectionNode({
               item={child}
               key={child.collection.id}
               requestsByCollectionId={requestsByCollectionId}
+              searchTerm={searchTerm}
               siblingItems={orderedChildren}
             />
           ))}
@@ -238,6 +247,14 @@ function compareCollectionItems(first: CollectionItem, second: CollectionItem): 
 function compareRequests(first: Request, second: Request): number {
   if (first.sort_order !== second.sort_order) return first.sort_order - second.sort_order;
   return first.name.localeCompare(second.name);
+}
+
+function requestMatchesSearch(request: Request, term: string): boolean {
+  return (
+    request.name.toLowerCase().includes(term) ||
+    request.url.toLowerCase().includes(term) ||
+    request.method.toLowerCase().includes(term)
+  );
 }
 
 function flattenChildCollections(item: CollectionItem): Collection[] {
