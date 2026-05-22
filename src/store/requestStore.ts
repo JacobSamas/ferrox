@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { AuthType, BodyType, FeroxRequest, HttpMethod, Request } from '../types/request';
 import type { KeyValue } from '../types/common';
 
-const initialRequest: FeroxRequest = {
+const initialRequest = (): FeroxRequest => ({
   method: 'GET',
   url: 'https://httpbin.org/get',
   headers: [],
@@ -10,7 +10,7 @@ const initialRequest: FeroxRequest = {
   body: null,
   auth_type: 'none',
   auth_config: {},
-};
+});
 
 const emptyPair = (): KeyValue => ({
   key: '',
@@ -23,6 +23,7 @@ interface RequestState {
   activeRequest: FeroxRequest;
   activeRequestName: string;
   queryParams: KeyValue[];
+  newRequest: () => void;
   loadRequest: (request: Request) => void;
   loadHistoryRequest: (request: FeroxRequest, name: string) => void;
   setMethod: (method: HttpMethod) => void;
@@ -41,9 +42,15 @@ interface RequestState {
 }
 
 export const useRequestStore = create<RequestState>((set) => ({
-  activeRequest: initialRequest,
+  activeRequest: initialRequest(),
   activeRequestName: 'Untitled request',
   queryParams: [],
+  newRequest: () =>
+    set({
+      activeRequest: initialRequest(),
+      activeRequestName: 'Untitled request',
+      queryParams: [],
+    }),
   loadRequest: (request) =>
     set(() => {
       const parsed = splitUrlAndQueryParams(request.url);
