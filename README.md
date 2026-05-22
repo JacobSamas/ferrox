@@ -13,7 +13,7 @@ Ferrox is a local-first desktop API client built with Tauri v2, Rust, React, and
 - Import pasted cURL commands and copy active requests as cURL.
 - Manage environments, import/export environment files, and interpolate `{{variables}}` in URLs, headers, bodies, query params, and auth config.
 - Browse request history and restore historical requests/responses.
-- Inspect responses with metadata, headers, pretty/raw body modes, JSON highlighting, search match highlighting, and copy actions.
+- Inspect responses with metadata, headers, pretty/raw body modes, JSON highlighting, search match highlighting, copy actions, and body downloads.
 
 ## Requirements
 

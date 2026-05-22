@@ -1,7 +1,8 @@
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy, Download } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { prettyJson } from '../../../lib/format';
 import { countMatches, segmentMatches, tokenizeJson } from '../../../lib/highlight';
+import { downloadResponseBody } from '../../../lib/responseExport';
 import type { FeroxResponse } from '../../../types/response';
 import { Button } from '../../ui/Button';
 import { Input } from '../../ui/Input';
@@ -53,6 +54,13 @@ export function ResponseBody({ response }: ResponseBodyProps) {
           type="button"
         >
           {copied ? 'Copied' : 'Copy'}
+        </Button>
+        <Button
+          icon={<Download size={14} />}
+          onClick={() => downloadResponseBody(response)}
+          type="button"
+        >
+          Save
         </Button>
       </div>
       <pre className="response-body">
