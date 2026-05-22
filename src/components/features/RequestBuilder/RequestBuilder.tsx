@@ -8,6 +8,8 @@ import { buildExecutableRequest } from '../../../lib/request';
 import { useCollectionStore } from '../../../store/collectionStore';
 import { useEnvironmentStore } from '../../../store/environmentStore';
 import { useRequestStore } from '../../../store/requestStore';
+import { useResponseStore } from '../../../store/responseStore';
+import { useTabStore } from '../../../store/tabStore';
 import type { KeyValue } from '../../../types/common';
 import type { HttpMethod } from '../../../types/request';
 import { Button } from '../../ui/Button';
@@ -43,6 +45,11 @@ export function RequestBuilder() {
   const activeCollectionId = useCollectionStore((state) => state.activeCollectionId);
   const activeRequestId = useCollectionStore((state) => state.activeRequestId);
   const requestsByCollectionId = useCollectionStore((state) => state.requestsByCollectionId);
+  const setActiveCollectionId = useCollectionStore((state) => state.setActiveCollectionId);
+  const setActiveRequestId = useCollectionStore((state) => state.setActiveRequestId);
+  const activeTabId = useTabStore((state) => state.activeTabId);
+  const setResponse = useResponseStore((state) => state.setResponse);
+  const setTabResponse = useResponseStore((state) => state.setTabResponse);
   const { saveRequest } = useCollections();
   const { execute, isLoading, error } = useRequest();
   useKeyboard(execute);
@@ -101,6 +108,10 @@ export function RequestBuilder() {
     try {
       const importedRequest = parseCurlCommand(curlImportValue);
       loadHistoryRequest(importedRequest, 'Imported cURL');
+      setActiveCollectionId(null);
+      setActiveRequestId(null);
+      setResponse(null);
+      setTabResponse(activeTabId, null);
       setCurlImportError(null);
       setCurlImportValue('');
       setIsCurlImportOpen(false);

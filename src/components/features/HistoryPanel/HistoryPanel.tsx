@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { formatDuration } from '../../../lib/format';
 import { parseHistoryRequest, parseHistoryResponse } from '../../../lib/history';
 import { api, type HistoryEntry } from '../../../lib/tauri';
+import { useCollectionStore } from '../../../store/collectionStore';
 import { useRequestStore } from '../../../store/requestStore';
 import { useResponseStore } from '../../../store/responseStore';
 import { useTabStore } from '../../../store/tabStore';
@@ -16,6 +17,8 @@ export function HistoryPanel() {
   const setResponse = useResponseStore((state) => state.setResponse);
   const setTabResponse = useResponseStore((state) => state.setTabResponse);
   const activeTabId = useTabStore((state) => state.activeTabId);
+  const setActiveCollectionId = useCollectionStore((state) => state.setActiveCollectionId);
+  const setActiveRequestId = useCollectionStore((state) => state.setActiveRequestId);
 
   async function refresh() {
     setEntries(await api.getHistory(50));
@@ -68,6 +71,8 @@ export function HistoryPanel() {
               if (!request) return;
               const response = parseHistoryResponse(entry.response_snapshot);
               loadHistoryRequest(request, requestNameFromEntry(entry));
+              setActiveCollectionId(null);
+              setActiveRequestId(null);
               setResponse(response);
               setTabResponse(activeTabId, response);
             }}
