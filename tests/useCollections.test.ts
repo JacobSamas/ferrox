@@ -14,6 +14,7 @@ vi.mock('../src/lib/tauri', () => ({
   api: {
     deleteRequest: vi.fn(),
     getRequests: vi.fn(),
+    saveRequest: vi.fn(),
   },
 }));
 
@@ -49,6 +50,7 @@ describe('useCollections', () => {
     vi.clearAllMocks();
     vi.mocked(api.deleteRequest).mockResolvedValue(undefined);
     vi.mocked(api.getRequests).mockResolvedValue([]);
+    vi.mocked(api.saveRequest).mockImplementation(async (request) => request);
     useRequestStore.getState().newRequest();
     useCollectionStore.setState({
       collections: [],
@@ -91,5 +93,23 @@ describe('useCollections', () => {
     expect(useRequestStore.getState().activeRequestName).toBe('Untitled request');
     expect(useResponseStore.getState().lastResponse).toBeNull();
     expect(useResponseStore.getState().responsesByTabId.scratch).toBeNull();
+  });
+
+  it('renames inactive requests without replacing the active editor', async () => {
+    const { result } = renderHook(() => useCollections());
+    useRequestStore.getState().loadRequest(request('active-request'));
+
+    await act(async () => {
+      await result.current.renameRequest(request('inactive-request'), 'Renamed request');
+    });
+
+    expect(api.saveRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'inactive-request',
+        name: 'Renamed request',
+      }),
+    );
+    expect(useCollectionStore.getState().activeRequestId).toBe('active-request');
+    expect(useRequestStore.getState().activeRequestName).toBe('active-request');
   });
 });

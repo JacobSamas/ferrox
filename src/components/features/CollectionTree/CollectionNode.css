@@ -13,7 +13,8 @@
 }
 
 .collection-node-main,
-.collection-request button:first-child {
+.collection-request button:first-child,
+.collection-request-editing {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -33,6 +34,26 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.collection-request-editing {
+  cursor: default;
+}
+
+.collection-request-editing input {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+  padding: 2px var(--space-1);
+  background: var(--color-bg-base);
+  color: var(--color-text-primary);
+  font: inherit;
+  outline: none;
+}
+
+.collection-request-editing input:focus {
+  border-color: var(--color-accent);
 }
 
 .collection-node-editing {

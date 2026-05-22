@@ -6,6 +6,7 @@ import { api } from '../src/lib/tauri';
 import type { CollectionItem } from '../src/types/collection';
 
 const refresh = vi.hoisted(() => vi.fn());
+const renameRequest = vi.hoisted(() => vi.fn());
 const selectCollection = vi.hoisted(() => vi.fn());
 
 vi.mock('../src/hooks/useCollections', () => ({
@@ -14,6 +15,7 @@ vi.mock('../src/hooks/useCollections', () => ({
     duplicateRequest: vi.fn(),
     moveCollection: vi.fn(),
     moveRequest: vi.fn(),
+    renameRequest,
     refresh,
     selectCollection,
     selectRequest: vi.fn(),
@@ -40,6 +42,22 @@ const item: CollectionItem = {
   children: [],
 };
 
+const request = {
+  id: 'request-1',
+  collection_id: 'collection-1',
+  name: 'List invoices',
+  method: 'GET' as const,
+  url: 'https://api.example.com/invoices',
+  headers: [],
+  body_type: 'none' as const,
+  body: null,
+  auth_type: 'none' as const,
+  auth_config: {},
+  sort_order: 0,
+  created_at: 1,
+  updated_at: 1,
+};
+
 describe('CollectionNode', () => {
   afterEach(() => {
     cleanup();
@@ -48,6 +66,7 @@ describe('CollectionNode', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     refresh.mockResolvedValue(undefined);
+    renameRequest.mockResolvedValue(undefined);
     vi.mocked(api.updateCollection).mockResolvedValue({
       ...item.collection,
       name: 'Payments',
@@ -95,5 +114,25 @@ describe('CollectionNode', () => {
     await waitFor(() => expect(screen.queryByLabelText('Collection name')).toBeNull());
     expect(api.updateCollection).not.toHaveBeenCalled();
     expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('renames a saved request inline', async () => {
+    render(
+      <CollectionNode
+        activeCollectionId="collection-1"
+        activeRequestId={null}
+        collectionIndex={0}
+        item={item}
+        requestsByCollectionId={{ 'collection-1': [request] }}
+        siblingItems={[item]}
+      />,
+    );
+
+    fireEvent.doubleClick(screen.getByRole('button', { name: /list invoices/i }));
+    const input = screen.getByLabelText('Request name');
+    fireEvent.change(input, { target: { value: 'Create invoice' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    await waitFor(() => expect(renameRequest).toHaveBeenCalledWith(request, 'Create invoice'));
   });
 });

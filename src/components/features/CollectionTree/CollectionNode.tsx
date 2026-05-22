@@ -31,11 +31,15 @@ export function CollectionNode({
   const [draftName, setDraftName] = useState(collection.name);
   const [isRenaming, setIsRenaming] = useState(false);
   const isCancellingRename = useRef(false);
+  const [renamingRequestId, setRenamingRequestId] = useState<string | null>(null);
+  const [requestDraftName, setRequestDraftName] = useState('');
+  const isCancellingRequestRename = useRef(false);
   const {
     deleteRequest,
     duplicateRequest,
     moveCollection,
     moveRequest,
+    renameRequest,
     refresh,
     selectCollection,
     selectRequest,
@@ -68,6 +72,26 @@ export function CollectionNode({
     }
     await api.updateCollection(collection.id, name);
     await refresh();
+  }
+
+  function startRenamingRequest(request: Request) {
+    isCancellingRequestRename.current = false;
+    setRequestDraftName(request.name);
+    setRenamingRequestId(request.id);
+  }
+
+  async function saveRequestName(request: Request) {
+    if (isCancellingRequestRename.current) {
+      isCancellingRequestRename.current = false;
+      return;
+    }
+    const name = requestDraftName.trim();
+    setRenamingRequestId(null);
+    if (!name || name === request.name) {
+      setRequestDraftName(request.name);
+      return;
+    }
+    await renameRequest(request, name);
   }
 
   async function removeCollection() {
@@ -174,10 +198,40 @@ export function CollectionNode({
               className={request.id === activeRequestId ? 'collection-request active' : 'collection-request'}
               key={request.id}
             >
-              <button onClick={() => selectRequest(request)} type="button">
-                <FileText size={13} />
-                <span>{request.name}</span>
-              </button>
+              {renamingRequestId === request.id ? (
+                <div className="collection-request-editing">
+                  <FileText size={13} />
+                  <input
+                    aria-label="Request name"
+                    autoFocus
+                    onBlur={() => {
+                      saveRequestName(request).catch(() => undefined);
+                    }}
+                    onChange={(event) => setRequestDraftName(event.target.value)}
+                    onFocus={(event) => event.currentTarget.select()}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.currentTarget.blur();
+                      }
+                      if (event.key === 'Escape') {
+                        isCancellingRequestRename.current = true;
+                        setRequestDraftName(request.name);
+                        setRenamingRequestId(null);
+                      }
+                    }}
+                    value={requestDraftName}
+                  />
+                </div>
+              ) : (
+                <button
+                  onClick={() => selectRequest(request)}
+                  onDoubleClick={() => startRenamingRequest(request)}
+                  type="button"
+                >
+                  <FileText size={13} />
+                  <span>{request.name}</span>
+                </button>
+              )}
               <div className="collection-request-actions">
                 <Button
                   aria-label="Move request up"

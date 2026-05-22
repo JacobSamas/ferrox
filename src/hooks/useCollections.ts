@@ -73,6 +73,22 @@ export function useCollections() {
     [activeRequestId, activeTabId, loadRequests, newRequest, setActiveRequestId, setResponse, setTabResponse],
   );
 
+  const renameRequest = useCallback(
+    async (request: Request, name: string) => {
+      const saved = await api.saveRequest({
+        ...request,
+        name,
+        updated_at: Math.floor(Date.now() / 1000),
+      });
+      if (request.id === activeRequestId) {
+        loadRequest(saved);
+      }
+      await loadRequests(request.collection_id);
+      return saved;
+    },
+    [activeRequestId, loadRequest, loadRequests],
+  );
+
   const duplicateRequest = useCallback(
     async (request: Request) => {
       const now = Math.floor(Date.now() / 1000);
@@ -131,6 +147,7 @@ export function useCollections() {
     selectRequest,
     saveRequest,
     deleteRequest,
+    renameRequest,
     duplicateRequest,
     moveCollection,
     moveRequest,
