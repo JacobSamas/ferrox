@@ -9,12 +9,21 @@
 }
 
 .response-headers-toolbar {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
+  gap: var(--space-2);
   padding-bottom: var(--space-2);
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
+}
+
+.response-headers-error {
+  overflow: hidden;
+  color: var(--color-error);
+  font-size: var(--font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .response-header {

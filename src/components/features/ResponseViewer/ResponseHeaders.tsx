@@ -10,17 +10,24 @@ interface ResponseHeadersProps {
 
 export function ResponseHeaders({ headers }: ResponseHeadersProps) {
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
 
   async function copyHeaders() {
-    await navigator.clipboard.writeText(headers.map((header) => `${header.key}: ${header.value}`).join('\n'));
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1200);
+    setCopyError(null);
+    try {
+      await navigator.clipboard.writeText(headers.map((header) => `${header.key}: ${header.value}`).join('\n'));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1200);
+    } catch (error) {
+      setCopyError(error instanceof Error ? error.message : String(error));
+    }
   }
 
   return (
     <div className="response-headers">
       <div className="response-headers-toolbar">
         <span>Headers</span>
+        {copyError ? <span className="response-headers-error">{copyError}</span> : null}
         <Button
           icon={copied ? <Check size={13} /> : <Copy size={13} />}
           onClick={copyHeaders}

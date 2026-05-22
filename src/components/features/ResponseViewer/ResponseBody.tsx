@@ -19,6 +19,7 @@ export function ResponseBody({ response }: ResponseBodyProps) {
   const [viewMode, setViewMode] = useState<BodyViewMode>(response.is_json ? 'pretty' : 'raw');
   const [query, setQuery] = useState('');
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const isBinary = response.body_encoding === 'base64';
   const body = responseBodyText(response, viewMode, isBinary);
   const matchCount = useMemo(() => countMatches(body, query), [body, query]);
@@ -34,9 +35,14 @@ export function ResponseBody({ response }: ResponseBodyProps) {
   }, [response.body_encoding, response.is_json]);
 
   async function copyBody() {
-    await navigator.clipboard.writeText(isBinary ? response.body : body);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1200);
+    setCopyError(null);
+    try {
+      await navigator.clipboard.writeText(isBinary ? response.body : body);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1200);
+    } catch (error) {
+      setCopyError(error instanceof Error ? error.message : String(error));
+    }
   }
 
   return (
@@ -54,6 +60,7 @@ export function ResponseBody({ response }: ResponseBodyProps) {
           value={query}
         />
         <span className="response-search-count">{query ? `${matchCount} matches` : ''}</span>
+        {copyError ? <span className="response-copy-error">{copyError}</span> : null}
         <Button
           icon={copied ? <Check size={14} /> : <Copy size={14} />}
           onClick={copyBody}
