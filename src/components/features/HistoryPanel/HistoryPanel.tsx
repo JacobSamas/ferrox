@@ -72,7 +72,7 @@ export function HistoryPanel() {
         <Input
           aria-label="Search history"
           onChange={(event) => setSearchTerm(event.target.value)}
-          placeholder="Search method, URL, or status"
+          placeholder="Search method, URL, status, or date"
           value={searchTerm}
         />
       </label>
@@ -106,7 +106,8 @@ function historyEntryMatchesSearch(entry: HistoryEntry, term: string): boolean {
   return (
     entry.method.toLowerCase().includes(term) ||
     entry.url.toLowerCase().includes(term) ||
-    String(entry.status ?? 'ERR').toLowerCase().includes(term)
+    String(entry.status ?? 'ERR').toLowerCase().includes(term) ||
+    formatHistoryTimestamp(entry.executed_at).toLowerCase().includes(term)
   );
 }
 
@@ -116,6 +117,8 @@ interface HistoryRowProps {
 }
 
 function HistoryRow({ entry, onOpen }: HistoryRowProps) {
+  const executedAt = formatHistoryTimestamp(entry.executed_at);
+
   return (
     <button className="history-row" onClick={onOpen} title={entry.url} type="button">
       <div className="history-row-main">
@@ -123,6 +126,7 @@ function HistoryRow({ entry, onOpen }: HistoryRowProps) {
         <span>{entry.url}</span>
       </div>
       <div className="history-row-meta">
+        <span>{executedAt}</span>
         <span>{entry.status ?? 'ERR'}</span>
         <span>{entry.duration_ms === null ? '' : formatDuration(entry.duration_ms)}</span>
       </div>
@@ -145,4 +149,19 @@ function requestNameFromEntry(entry: HistoryEntry) {
   } catch {
     return `${entry.method} ${entry.url}`;
   }
+}
+
+function formatHistoryTimestamp(executedAt: number): string {
+  const date = new Date(executedAt * 1000);
+  const year = date.getUTCFullYear();
+  const month = padDatePart(date.getUTCMonth() + 1);
+  const day = padDatePart(date.getUTCDate());
+  const hour = padDatePart(date.getUTCHours());
+  const minute = padDatePart(date.getUTCMinutes());
+
+  return `${year}-${month}-${day} ${hour}:${minute} UTC`;
+}
+
+function padDatePart(value: number): string {
+  return String(value).padStart(2, '0');
 }

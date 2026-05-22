@@ -29,7 +29,7 @@ const entries: HistoryEntry[] = [
       auth_config: {},
     },
     response_snapshot: null,
-    executed_at: 1,
+    executed_at: 0,
   },
   {
     id: 'history-2',
@@ -48,7 +48,7 @@ const entries: HistoryEntry[] = [
       auth_config: {},
     },
     response_snapshot: null,
-    executed_at: 2,
+    executed_at: 86400,
   },
 ];
 
@@ -63,10 +63,11 @@ describe('HistoryPanel', () => {
     vi.mocked(api.clearHistory).mockResolvedValue(undefined);
   });
 
-  it('filters history by URL and status', async () => {
+  it('filters history by URL, status, and date', async () => {
     render(<HistoryPanel />);
 
     await waitFor(() => expect(screen.getByText('https://api.example.com/users')).toBeTruthy());
+    expect(screen.getByText('1970-01-01 00:00 UTC')).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText('Search history'), {
       target: { value: 'invoice' },
@@ -75,6 +76,13 @@ describe('HistoryPanel', () => {
     expect(screen.getByText('https://api.example.com/invoices')).toBeTruthy();
     expect(screen.queryByText('https://api.example.com/users')).toBeNull();
     expect(screen.getByText('1/2 history')).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Search history'), {
+      target: { value: '1970-01-02' },
+    });
+
+    expect(screen.getByText('https://api.example.com/invoices')).toBeTruthy();
+    expect(screen.queryByText('https://api.example.com/users')).toBeNull();
 
     fireEvent.change(screen.getByLabelText('Search history'), {
       target: { value: '404' },
