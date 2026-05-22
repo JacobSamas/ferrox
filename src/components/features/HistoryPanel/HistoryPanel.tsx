@@ -38,6 +38,7 @@ export function HistoryPanel() {
   }
 
   async function clear() {
+    if (!window.confirm('Clear all history? This cannot be undone.')) return;
     await api.clearHistory();
     await refresh();
   }

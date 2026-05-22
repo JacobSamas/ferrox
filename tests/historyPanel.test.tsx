@@ -67,8 +67,11 @@ const entries: HistoryEntry[] = [
 ];
 
 describe('HistoryPanel', () => {
+  const confirmSpy = vi.spyOn(window, 'confirm');
+
   afterEach(() => {
     cleanup();
+    confirmSpy.mockReset();
   });
 
   beforeEach(() => {
@@ -77,6 +80,7 @@ describe('HistoryPanel', () => {
     vi.mocked(api.clearHistory).mockResolvedValue(undefined);
     vi.mocked(api.deleteHistoryEntry).mockResolvedValue(undefined);
     vi.mocked(api.executeRequest).mockResolvedValue(response);
+    confirmSpy.mockReturnValue(true);
   });
 
   it('filters history by URL, status, and date', async () => {
@@ -116,6 +120,28 @@ describe('HistoryPanel', () => {
 
     await waitFor(() => expect(api.deleteHistoryEntry).toHaveBeenCalledWith('history-1'));
     expect(api.clearHistory).not.toHaveBeenCalled();
+  });
+
+  it('cancels clearing all history', async () => {
+    confirmSpy.mockReturnValue(false);
+    render(<HistoryPanel />);
+
+    await waitFor(() => expect(screen.getByText('https://api.example.com/users')).toBeTruthy());
+
+    fireEvent.click(screen.getByLabelText('Clear history'));
+
+    expect(api.clearHistory).not.toHaveBeenCalled();
+  });
+
+  it('clears all history after confirmation', async () => {
+    render(<HistoryPanel />);
+
+    await waitFor(() => expect(screen.getByText('https://api.example.com/users')).toBeTruthy());
+
+    fireEvent.click(screen.getByLabelText('Clear history'));
+
+    await waitFor(() => expect(api.clearHistory).toHaveBeenCalledTimes(1));
+    expect(confirmSpy).toHaveBeenCalledWith('Clear all history? This cannot be undone.');
   });
 
   it('replays a history entry', async () => {
