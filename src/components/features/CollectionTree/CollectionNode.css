@@ -35,6 +35,26 @@
   white-space: nowrap;
 }
 
+.collection-node-editing {
+  cursor: default;
+}
+
+.collection-node-editing input {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+  padding: 2px var(--space-1);
+  background: var(--color-bg-base);
+  color: var(--color-text-primary);
+  font: inherit;
+  outline: none;
+}
+
+.collection-node-editing input:focus {
+  border-color: var(--color-accent);
+}
+
 .collection-node:hover,
 .collection-node.active,
 .collection-request:hover,

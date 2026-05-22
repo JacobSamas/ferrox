@@ -1,4 +1,5 @@
 import { Copy, Download, FileText, Folder, FolderPlus, MoveDown, MoveUp, Trash2 } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { useCollections } from '../../../hooks/useCollections';
 import { buildCollectionExport, collectionExportFileName, downloadTextFile } from '../../../lib/export';
 import { api } from '../../../lib/tauri';
@@ -24,6 +25,10 @@ export function CollectionNode({
   activeCollectionId,
   activeRequestId,
 }: CollectionNodeProps) {
+  const { collection, children } = item;
+  const [draftName, setDraftName] = useState(collection.name);
+  const [isRenaming, setIsRenaming] = useState(false);
+  const isCancellingRename = useRef(false);
   const {
     deleteRequest,
     duplicateRequest,
@@ -33,15 +38,28 @@ export function CollectionNode({
     selectCollection,
     selectRequest,
   } = useCollections();
-  const { collection, children } = item;
   const requests = requestsByCollectionId[collection.id] ?? [];
   const isActive = collection.id === activeCollectionId;
   const orderedRequests = [...requests].sort(compareRequests);
   const orderedChildren = [...children].sort(compareCollectionItems);
 
-  async function renameCollection() {
-    const name = window.prompt('Collection name', collection.name);
-    if (!name) return;
+  function startRenaming() {
+    isCancellingRename.current = false;
+    setDraftName(collection.name);
+    setIsRenaming(true);
+  }
+
+  async function saveCollectionName() {
+    if (isCancellingRename.current) {
+      isCancellingRename.current = false;
+      return;
+    }
+    const name = draftName.trim();
+    setIsRenaming(false);
+    if (!name || name === collection.name) {
+      setDraftName(collection.name);
+      return;
+    }
     await api.updateCollection(collection.id, name);
     await refresh();
   }
@@ -73,15 +91,41 @@ export function CollectionNode({
   return (
     <div className="collection-node-group">
       <div className={isActive ? 'collection-node active' : 'collection-node'}>
-        <button
-          className="collection-node-main"
-          onClick={() => selectCollection(collection.id)}
-          onDoubleClick={renameCollection}
-          type="button"
-        >
-          <Folder size={14} />
-          <span>{collection.name}</span>
-        </button>
+        {isRenaming ? (
+          <div className="collection-node-main collection-node-editing">
+            <Folder size={14} />
+            <input
+              aria-label="Collection name"
+              autoFocus
+              onBlur={() => {
+                saveCollectionName().catch(() => undefined);
+              }}
+              onChange={(event) => setDraftName(event.target.value)}
+              onFocus={(event) => event.currentTarget.select()}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.currentTarget.blur();
+                }
+                if (event.key === 'Escape') {
+                  isCancellingRename.current = true;
+                  setDraftName(collection.name);
+                  setIsRenaming(false);
+                }
+              }}
+              value={draftName}
+            />
+          </div>
+        ) : (
+          <button
+            className="collection-node-main"
+            onClick={() => selectCollection(collection.id)}
+            onDoubleClick={startRenaming}
+            type="button"
+          >
+            <Folder size={14} />
+            <span>{collection.name}</span>
+          </button>
+        )}
         <div className="collection-node-actions">
           <Button
             aria-label="Create child folder"
