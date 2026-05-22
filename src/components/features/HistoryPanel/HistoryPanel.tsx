@@ -1,4 +1,4 @@
-import { Play, RefreshCcw, Search, Trash2 } from 'lucide-react';
+import { Play, RefreshCcw, Save, Search, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { formatDuration } from '../../../lib/format';
 import { parseHistoryRequest, parseHistoryResponse } from '../../../lib/history';
@@ -13,12 +13,15 @@ import { useTabStore } from '../../../store/tabStore';
 import { Button } from '../../ui/Button';
 import { Badge } from '../../ui/Badge';
 import { Input } from '../../ui/Input';
+import { Select } from '../../ui/Select';
 import './HistoryPanel.css';
 
 export function HistoryPanel() {
   const [entries, setEntries] = useState<HistoryEntry[]>([]);
+  const [historyActionMessage, setHistoryActionMessage] = useState<string | null>(null);
   const [replayError, setReplayError] = useState<string | null>(null);
   const [replayingEntryId, setReplayingEntryId] = useState<string | null>(null);
+  const [saveTargetCollectionId, setSaveTargetCollectionId] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const environments = useEnvironmentStore((state) => state.environments);
   const activeEnvironmentId = useEnvironmentStore((state) => state.activeEnvironmentId);
@@ -26,8 +29,13 @@ export function HistoryPanel() {
   const setResponse = useResponseStore((state) => state.setResponse);
   const setTabResponse = useResponseStore((state) => state.setTabResponse);
   const activeTabId = useTabStore((state) => state.activeTabId);
+  const collections = useCollectionStore((state) => state.collections);
+  const requestsByCollectionId = useCollectionStore((state) => state.requestsByCollectionId);
+  const activeCollectionId = useCollectionStore((state) => state.activeCollectionId);
+  const setRequests = useCollectionStore((state) => state.setRequests);
   const setActiveCollectionId = useCollectionStore((state) => state.setActiveCollectionId);
   const setActiveRequestId = useCollectionStore((state) => state.setActiveRequestId);
+  const effectiveSaveCollectionId = activeCollectionId ?? saveTargetCollectionId;
   const normalizedSearchTerm = searchTerm.trim().toLowerCase();
   const visibleEntries = normalizedSearchTerm
     ? entries.filter((entry) => historyEntryMatchesSearch(entry, normalizedSearchTerm))
@@ -46,6 +54,34 @@ export function HistoryPanel() {
   async function deleteEntry(id: string) {
     await api.deleteHistoryEntry(id);
     await refresh();
+  }
+
+  async function saveEntry(entry: HistoryEntry) {
+    if (!effectiveSaveCollectionId) return;
+    const request = parseHistoryRequest(entry.request_snapshot);
+    if (!request) return;
+
+    const now = Math.floor(Date.now() / 1000);
+    const targetRequests = requestsByCollectionId[effectiveSaveCollectionId] ?? [];
+    const sortOrder = targetRequests.reduce((max, item) => Math.max(max, item.sort_order), 0) + 1;
+
+    setHistoryActionMessage(null);
+    try {
+      await api.saveRequest({
+        ...request,
+        id: '',
+        collection_id: effectiveSaveCollectionId,
+        name: requestNameFromEntry(entry),
+        sort_order: sortOrder,
+        created_at: now,
+        updated_at: now,
+      });
+      setRequests(effectiveSaveCollectionId, await api.getRequests(effectiveSaveCollectionId));
+      setHistoryActionMessage('History entry saved');
+      window.setTimeout(() => setHistoryActionMessage(null), 1600);
+    } catch (error) {
+      setHistoryActionMessage(error instanceof Error ? error.message : String(error));
+    }
   }
 
   async function replayEntry(entry: HistoryEntry) {
@@ -87,6 +123,17 @@ export function HistoryPanel() {
   }, []);
 
   useEffect(() => {
+    if (activeCollectionId) return;
+    if (collections.length === 0) {
+      setSaveTargetCollectionId('');
+      return;
+    }
+    if (!collections.some((collection) => collection.id === saveTargetCollectionId)) {
+      setSaveTargetCollectionId(collections[0].id);
+    }
+  }, [activeCollectionId, collections, saveTargetCollectionId]);
+
+  useEffect(() => {
     function refreshHistory() {
       refresh().catch(() => undefined);
     }
@@ -123,7 +170,27 @@ export function HistoryPanel() {
           value={searchTerm}
         />
       </label>
+      {collections.length > 0 && !activeCollectionId ? (
+        <Select
+          aria-label="History save target collection"
+          className="history-save-target"
+          onChange={(event) => setSaveTargetCollectionId(event.target.value)}
+          title="Collection for saved history entries"
+          value={saveTargetCollectionId}
+        >
+          {collections.map((collection) => (
+            <option key={collection.id} value={collection.id}>
+              {collection.name}
+            </option>
+          ))}
+        </Select>
+      ) : null}
       <div className="history-list">
+        {historyActionMessage ? (
+          <div className="history-action-message" role="status">
+            {historyActionMessage}
+          </div>
+        ) : null}
         {replayError ? (
           <div className="history-error" role="alert">
             {replayError}
@@ -145,7 +212,9 @@ export function HistoryPanel() {
             }}
             onDelete={() => deleteEntry(entry.id)}
             onReplay={() => replayEntry(entry)}
+            onSave={() => saveEntry(entry)}
             replaying={replayingEntryId === entry.id}
+            saveDisabled={!effectiveSaveCollectionId}
           />
         ))}
         {entries.length === 0 ? <span className="history-empty">No requests yet</span> : null}
@@ -171,10 +240,20 @@ interface HistoryRowProps {
   onDelete: () => void;
   onOpen: () => void;
   onReplay: () => void;
+  onSave: () => void;
   replaying: boolean;
+  saveDisabled: boolean;
 }
 
-function HistoryRow({ entry, onDelete, onOpen, onReplay, replaying }: HistoryRowProps) {
+function HistoryRow({
+  entry,
+  onDelete,
+  onOpen,
+  onReplay,
+  onSave,
+  replaying,
+  saveDisabled,
+}: HistoryRowProps) {
   const executedAt = formatHistoryTimestamp(entry.executed_at);
 
   return (
@@ -197,6 +276,15 @@ function HistoryRow({ entry, onDelete, onOpen, onReplay, replaying }: HistoryRow
         icon={<Play size={13} />}
         onClick={onReplay}
         title="Replay history entry"
+        type="button"
+      />
+      <Button
+        aria-label={`Save history entry for ${entry.method} ${entry.url}`}
+        className="history-row-action"
+        disabled={saveDisabled}
+        icon={<Save size={13} />}
+        onClick={onSave}
+        title={saveDisabled ? 'Create a collection first' : 'Save history entry'}
         type="button"
       />
       <Button

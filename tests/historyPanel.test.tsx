@@ -3,6 +3,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HistoryPanel } from '../src/components/features/HistoryPanel/HistoryPanel';
 import { api, type HistoryEntry } from '../src/lib/tauri';
+import { useCollectionStore } from '../src/store/collectionStore';
+import type { Collection } from '../src/types/collection';
+import type { Request } from '../src/types/request';
 import type { FeroxResponse } from '../src/types/response';
 
 vi.mock('../src/lib/tauri', () => ({
@@ -11,6 +14,8 @@ vi.mock('../src/lib/tauri', () => ({
     deleteHistoryEntry: vi.fn(),
     executeRequest: vi.fn(),
     getHistory: vi.fn(),
+    getRequests: vi.fn(),
+    saveRequest: vi.fn(),
   },
 }));
 
@@ -66,6 +71,34 @@ const entries: HistoryEntry[] = [
   },
 ];
 
+const collections: Collection[] = [
+  {
+    id: 'collection-1',
+    name: 'Billing',
+    description: null,
+    parent_id: null,
+    sort_order: 0,
+    created_at: 0,
+    updated_at: 0,
+  },
+];
+
+const savedRequest: Request = {
+  id: 'saved-request',
+  collection_id: 'collection-1',
+  name: 'GET /users',
+  method: 'GET',
+  url: 'https://api.example.com/users',
+  headers: [],
+  body_type: 'none',
+  body: null,
+  auth_type: 'none',
+  auth_config: {},
+  sort_order: 3,
+  created_at: 0,
+  updated_at: 0,
+};
+
 describe('HistoryPanel', () => {
   const confirmSpy = vi.spyOn(window, 'confirm');
 
@@ -80,7 +113,24 @@ describe('HistoryPanel', () => {
     vi.mocked(api.clearHistory).mockResolvedValue(undefined);
     vi.mocked(api.deleteHistoryEntry).mockResolvedValue(undefined);
     vi.mocked(api.executeRequest).mockResolvedValue(response);
+    vi.mocked(api.getRequests).mockResolvedValue([savedRequest]);
+    vi.mocked(api.saveRequest).mockResolvedValue(savedRequest);
     confirmSpy.mockReturnValue(true);
+    useCollectionStore.setState({
+      collections,
+      requestsByCollectionId: {
+        'collection-1': [
+          {
+            ...savedRequest,
+            id: 'existing-request',
+            name: 'Existing request',
+            sort_order: 2,
+          },
+        ],
+      },
+      activeCollectionId: null,
+      activeRequestId: null,
+    });
   });
 
   it('filters history by URL, status, and date', async () => {
@@ -154,5 +204,28 @@ describe('HistoryPanel', () => {
     await waitFor(() =>
       expect(api.executeRequest).toHaveBeenCalledWith(entries[0].request_snapshot, null, null),
     );
+  });
+
+  it('saves a history entry as a new request in the target collection', async () => {
+    render(<HistoryPanel />);
+
+    await waitFor(() => expect(screen.getByText('https://api.example.com/users')).toBeTruthy());
+
+    fireEvent.click(screen.getByLabelText('Save history entry for GET https://api.example.com/users'));
+
+    await waitFor(() =>
+      expect(api.saveRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: '',
+          collection_id: 'collection-1',
+          name: 'GET /users',
+          method: 'GET',
+          url: 'https://api.example.com/users',
+          sort_order: 3,
+        }),
+      ),
+    );
+    expect(api.getRequests).toHaveBeenCalledWith('collection-1');
+    expect(screen.getByText('History entry saved')).toBeTruthy();
   });
 });
