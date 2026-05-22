@@ -1,9 +1,9 @@
-import { Copy, Save, Send } from 'lucide-react';
+import { Copy, Save, Send, Upload } from 'lucide-react';
 import { useState } from 'react';
 import { useCollections } from '../../../hooks/useCollections';
 import { useRequest } from '../../../hooks/useRequest';
 import { useKeyboard } from '../../../hooks/useKeyboard';
-import { buildCurlCommand } from '../../../lib/curl';
+import { buildCurlCommand, parseCurlCommand } from '../../../lib/curl';
 import { buildExecutableRequest } from '../../../lib/request';
 import { useCollectionStore } from '../../../store/collectionStore';
 import { useEnvironmentStore } from '../../../store/environmentStore';
@@ -25,10 +25,14 @@ type EditorTab = (typeof EDITOR_TABS)[number];
 
 export function RequestBuilder() {
   const [activeTab, setActiveTab] = useState<EditorTab>('Params');
+  const [isCurlImportOpen, setIsCurlImportOpen] = useState(false);
+  const [curlImportValue, setCurlImportValue] = useState('');
+  const [curlImportError, setCurlImportError] = useState<string | null>(null);
   const request = useRequestStore((state) => state.activeRequest);
   const requestName = useRequestStore((state) => state.activeRequestName);
   const queryParams = useRequestStore((state) => state.queryParams);
   const setMethod = useRequestStore((state) => state.setMethod);
+  const loadHistoryRequest = useRequestStore((state) => state.loadHistoryRequest);
   const setName = useRequestStore((state) => state.setName);
   const setUrl = useRequestStore((state) => state.setUrl);
   const environments = useEnvironmentStore((state) => state.environments);
@@ -69,6 +73,18 @@ export function RequestBuilder() {
     await navigator.clipboard.writeText(buildCurlCommand(executableRequest));
   }
 
+  function importCurlCommand() {
+    try {
+      const importedRequest = parseCurlCommand(curlImportValue);
+      loadHistoryRequest(importedRequest, 'Imported cURL');
+      setCurlImportError(null);
+      setCurlImportValue('');
+      setIsCurlImportOpen(false);
+    } catch (err) {
+      setCurlImportError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
   return (
     <section className="request-builder">
       <div className="request-title-row">
@@ -77,6 +93,14 @@ export function RequestBuilder() {
           placeholder="Request name"
           value={requestName}
         />
+        <Button
+          icon={<Upload size={14} />}
+          onClick={() => setIsCurlImportOpen((value) => !value)}
+          title="Import cURL"
+          type="button"
+        >
+          Import
+        </Button>
         <Button
           disabled={!activeCollectionId}
           icon={<Save size={14} />}
@@ -95,6 +119,34 @@ export function RequestBuilder() {
           cURL
         </Button>
       </div>
+      {isCurlImportOpen ? (
+        <div className="request-curl-import">
+          <textarea
+            className="request-body-textarea"
+            onChange={(event) => {
+              setCurlImportValue(event.target.value);
+              setCurlImportError(null);
+            }}
+            placeholder="curl https://api.example.com"
+            value={curlImportValue}
+          />
+          <div className="request-curl-import-actions">
+            <Button onClick={importCurlCommand} type="button" variant="primary">
+              Import cURL
+            </Button>
+            <Button
+              onClick={() => {
+                setIsCurlImportOpen(false);
+                setCurlImportError(null);
+              }}
+              type="button"
+            >
+              Cancel
+            </Button>
+            {curlImportError ? <span className="request-error">{curlImportError}</span> : null}
+          </div>
+        </div>
+      ) : null}
       <div className="request-builder-bar">
         <Select value={request.method} onChange={(event) => setMethod(event.target.value as HttpMethod)}>
           {METHODS.map((method) => (

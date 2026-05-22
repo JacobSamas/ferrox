@@ -2,6 +2,8 @@ import { encodeFormBody, parseFormBody } from './formBody';
 import type { FeroxRequest } from '../types/request';
 import type { KeyValue } from '../types/common';
 
+const DATA_FLAGS = new Set(['-d', '--data', '--data-raw', '--data-binary', '--data-urlencode']);
+
 export function buildCurlCommand(request: FeroxRequest): string {
   const { url, headers } = applyAuth(request);
   const lines = ['curl', `--request ${shellQuote(request.method)}`, shellQuote(url)];
@@ -22,6 +24,97 @@ export function buildCurlCommand(request: FeroxRequest): string {
   }
 
   return lines.map((line, index) => (index === 0 ? line : `  ${line}`)).join(' \\\n');
+}
+
+export function parseCurlCommand(command: string): FeroxRequest {
+  const tokens = tokenizeShell(command);
+  if (tokens.length === 0 || tokens[0] !== 'curl') {
+    throw new Error('cURL command must start with curl');
+  }
+
+  let method = '';
+  let url = '';
+  const headers: KeyValue[] = [];
+  const dataParts: string[] = [];
+  const formFields: KeyValue[] = [];
+  let authConfig: FeroxRequest['auth_config'] = {};
+  let authType: FeroxRequest['auth_type'] = 'none';
+
+  for (let index = 1; index < tokens.length; index += 1) {
+    const token = tokens[index] ?? '';
+    const inline = splitInlineFlag(token);
+
+    if (inline) {
+      tokens.splice(index, 1, inline.flag, inline.value);
+      index -= 1;
+      continue;
+    }
+
+    if (token === '-X' || token === '--request') {
+      method = (tokens[index + 1] ?? '').toUpperCase();
+      index += 1;
+      continue;
+    }
+
+    if (token === '--url') {
+      url = tokens[index + 1] ?? '';
+      index += 1;
+      continue;
+    }
+
+    if (token === '-I' || token === '--head') {
+      method = 'HEAD';
+      continue;
+    }
+
+    if (token === '-H' || token === '--header') {
+      const header = parseHeader(tokens[index + 1] ?? '');
+      if (header) headers.push(header);
+      index += 1;
+      continue;
+    }
+
+    if (DATA_FLAGS.has(token)) {
+      dataParts.push(tokens[index + 1] ?? '');
+      index += 1;
+      continue;
+    }
+
+    if (token === '-F' || token === '--form') {
+      const field = parseFormPart(tokens[index + 1] ?? '');
+      if (field) formFields.push(field);
+      index += 1;
+      continue;
+    }
+
+    if (token === '-u' || token === '--user') {
+      const [username = '', password = ''] = (tokens[index + 1] ?? '').split(':');
+      authType = 'basic';
+      authConfig = { username, password };
+      index += 1;
+      continue;
+    }
+
+    if (!token.startsWith('-')) {
+      url = token;
+    }
+  }
+
+  if (!url) {
+    throw new Error('cURL command is missing a URL');
+  }
+
+  const body = dataParts.join('&');
+  const bodyType = formFields.length > 0 ? 'multipart' : inferCurlBodyType(headers, body);
+  return {
+    method: normalizeMethod(method || (body || formFields.length > 0 ? 'POST' : 'GET')),
+    url,
+    headers,
+    body_type: bodyType,
+    body: formFields.length > 0 ? JSON.stringify(formFields) : body || null,
+    auth_type: authType,
+    auth_config: authConfig,
+  };
 }
 
 function applyAuth(request: FeroxRequest): { url: string; headers: KeyValue[] } {
@@ -92,4 +185,119 @@ function stringField(config: Record<string, unknown>, field: string): string {
 
 function shellQuote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`;
+}
+
+function tokenizeShell(command: string): string[] {
+  const tokens: string[] = [];
+  let current = '';
+  let quote: '"' | "'" | null = null;
+  let escaped = false;
+
+  for (const char of command.replace(/\\\r?\n/g, ' ')) {
+    if (escaped) {
+      current += char;
+      escaped = false;
+      continue;
+    }
+
+    if (char === '\\' && quote !== "'") {
+      escaped = true;
+      continue;
+    }
+
+    if ((char === '"' || char === "'") && quote === null) {
+      quote = char;
+      continue;
+    }
+
+    if (char === quote) {
+      quote = null;
+      continue;
+    }
+
+    if (/\s/.test(char) && quote === null) {
+      if (current) {
+        tokens.push(current);
+        current = '';
+      }
+      continue;
+    }
+
+    current += char;
+  }
+
+  if (quote) throw new Error('cURL command has an unterminated quote');
+  if (escaped) current += '\\';
+  if (current) tokens.push(current);
+  return tokens;
+}
+
+function splitInlineFlag(token: string): { flag: string; value: string } | null {
+  if (token.startsWith('--') && token.includes('=')) {
+    const [flag = '', ...value] = token.split('=');
+    return { flag, value: value.join('=') };
+  }
+
+  if (token.length > 2 && ['-X', '-H', '-d', '-F', '-u'].includes(token.slice(0, 2))) {
+    return { flag: token.slice(0, 2), value: token.slice(2) };
+  }
+
+  return null;
+}
+
+function parseHeader(value: string): KeyValue | null {
+  const separatorIndex = value.indexOf(':');
+  if (separatorIndex === -1) return null;
+  return {
+    key: value.slice(0, separatorIndex).trim(),
+    value: value.slice(separatorIndex + 1).trim(),
+    enabled: true,
+    description: null,
+  };
+}
+
+function parseFormPart(value: string): KeyValue | null {
+  const separatorIndex = value.indexOf('=');
+  if (separatorIndex === -1) return null;
+  return {
+    key: value.slice(0, separatorIndex).trim(),
+    value: value.slice(separatorIndex + 1),
+    enabled: true,
+    description: null,
+  };
+}
+
+function inferCurlBodyType(headers: KeyValue[], body: string): FeroxRequest['body_type'] {
+  if (!body) return 'none';
+  const contentType = headers
+    .find((header) => header.key.toLowerCase() === 'content-type')
+    ?.value.toLowerCase();
+  if (contentType?.includes('application/json') || looksJson(body)) return 'json';
+  if (contentType?.includes('application/x-www-form-urlencoded')) return 'form';
+  return 'raw';
+}
+
+function looksJson(value: string): boolean {
+  try {
+    JSON.parse(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function normalizeMethod(value: string): FeroxRequest['method'] {
+  const normalized = value.toUpperCase();
+  if (
+    normalized === 'GET' ||
+    normalized === 'POST' ||
+    normalized === 'PUT' ||
+    normalized === 'PATCH' ||
+    normalized === 'DELETE' ||
+    normalized === 'HEAD' ||
+    normalized === 'OPTIONS'
+  ) {
+    return normalized;
+  }
+  return 'GET';
 }

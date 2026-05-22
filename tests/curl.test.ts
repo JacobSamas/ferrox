@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCurlCommand } from '../src/lib/curl';
+import { buildCurlCommand, parseCurlCommand } from '../src/lib/curl';
 import type { FeroxRequest } from '../src/types/request';
 
 const baseRequest: FeroxRequest = {
@@ -59,5 +59,49 @@ describe('buildCurlCommand', () => {
     expect(command).toContain("--form 'email=dev@example.com'");
     expect(command).not.toContain('ignored');
     expect(command).not.toContain('--data-raw');
+  });
+});
+
+describe('parseCurlCommand', () => {
+  it('imports JSON requests with headers', () => {
+    const request = parseCurlCommand(
+      [
+        'curl',
+        '-X POST',
+        "'https://api.example.com/users'",
+        "-H 'Content-Type: application/json'",
+        "-H 'Accept: application/json'",
+        "--data-raw '{\"email\":\"dev@example.com\"}'",
+      ].join(' '),
+    );
+
+    expect(request).toMatchObject({
+      method: 'POST',
+      url: 'https://api.example.com/users',
+      body_type: 'json',
+      body: '{"email":"dev@example.com"}',
+    });
+    expect(request.headers).toEqual([
+      { key: 'Content-Type', value: 'application/json', enabled: true, description: null },
+      { key: 'Accept', value: 'application/json', enabled: true, description: null },
+    ]);
+  });
+
+  it('imports multipart forms and basic auth', () => {
+    const request = parseCurlCommand(
+      "curl --url=https://api.example.com/uploads -u dev:secret -F title=Launch -F file=@notes.txt",
+    );
+
+    expect(request).toMatchObject({
+      method: 'POST',
+      url: 'https://api.example.com/uploads',
+      body_type: 'multipart',
+      auth_type: 'basic',
+      auth_config: { username: 'dev', password: 'secret' },
+    });
+    expect(JSON.parse(request.body ?? '')).toEqual([
+      { key: 'title', value: 'Launch', enabled: true, description: null },
+      { key: 'file', value: '@notes.txt', enabled: true, description: null },
+    ]);
   });
 });
