@@ -88,6 +88,10 @@
   align-items: center;
 }
 
+.multipart-key-value-row {
+  grid-template-columns: 28px minmax(120px, 1fr) minmax(150px, 1fr) minmax(170px, 1fr) 34px;
+}
+
 .key-value-enabled {
   width: 16px;
   height: 16px;

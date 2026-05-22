@@ -8,6 +8,8 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use reqwest::{Method, Url};
 use std::time::Instant;
 
+const FORM_FILE_DESCRIPTION_PREFIX: &str = "ferrox:file:";
+
 pub async fn execute(
     client: &reqwest::Client,
     request: FeroxRequest,
@@ -40,7 +42,7 @@ pub async fn execute(
                 "application/x-www-form-urlencoded",
             )
             .body(encode_form_body(request.body.as_deref())?),
-        BodyType::Multipart => builder.multipart(build_multipart_body(request.body.as_deref())),
+        BodyType::Multipart => builder.multipart(build_multipart_body(request.body.as_deref())?),
         BodyType::Raw => builder.body(request.body.unwrap_or_default()),
         BodyType::Binary => builder.body(decode_binary_body(request.body.as_deref())?),
     };
@@ -62,15 +64,22 @@ fn to_reqwest_method(method: &HttpMethod) -> Method {
     }
 }
 
-fn build_multipart_body(body: Option<&str>) -> reqwest::multipart::Form {
+fn build_multipart_body(body: Option<&str>) -> Result<reqwest::multipart::Form, AppError> {
     let fields = parse_body_fields(body);
     let mut form = reqwest::multipart::Form::new();
     for field in fields {
         if field.enabled && !field.key.trim().is_empty() {
-            form = form.text(field.key.trim().to_owned(), field.value);
+            form = match multipart_file_name(&field) {
+                Some(file_name) => form.part(
+                    field.key.trim().to_owned(),
+                    reqwest::multipart::Part::bytes(decode_binary_body(Some(&field.value))?)
+                        .file_name(file_name),
+                ),
+                None => form.text(field.key.trim().to_owned(), field.value),
+            };
         }
     }
-    form
+    Ok(form)
 }
 
 fn encode_form_body(body: Option<&str>) -> Result<String, AppError> {
@@ -104,6 +113,20 @@ fn decode_binary_body(body: Option<&str>) -> Result<Vec<u8>, AppError> {
     STANDARD
         .decode(body.trim())
         .map_err(|err| AppError::Validation(format!("binary request body must be base64: {err}")))
+}
+
+fn multipart_file_name(field: &KeyValue) -> Option<String> {
+    field
+        .description
+        .as_deref()
+        .and_then(|description| description.strip_prefix(FORM_FILE_DESCRIPTION_PREFIX))
+        .map(|file_name| {
+            if file_name.is_empty() {
+                "upload".to_owned()
+            } else {
+                file_name.to_owned()
+            }
+        })
 }
 
 fn parse_body_fields(body: Option<&str>) -> Vec<KeyValue> {
@@ -200,6 +223,18 @@ mod tests {
         assert_eq!(fields[0].value, "dev@example.com");
         assert_eq!(fields[1].key, "name");
         assert_eq!(fields[1].value, "Ferrox");
+    }
+
+    #[test]
+    fn detects_multipart_file_fields() {
+        let field = KeyValue {
+            key: "avatar".to_owned(),
+            value: "AAEC".to_owned(),
+            enabled: true,
+            description: Some("ferrox:file:avatar.png".to_owned()),
+        };
+
+        assert_eq!(multipart_file_name(&field).as_deref(), Some("avatar.png"));
     }
 
     #[test]

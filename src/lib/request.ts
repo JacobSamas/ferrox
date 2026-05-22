@@ -1,5 +1,5 @@
 import { interpolate } from './interpolate';
-import { encodeFormBody, parseFormBody, serializeFormBody } from './formBody';
+import { encodeFormBody, isFormFileField, parseFormBody, serializeFormBody } from './formBody';
 import type { EnvVariable } from '../types/environment';
 import type { FeroxRequest } from '../types/request';
 import type { KeyValue } from '../types/common';
@@ -48,7 +48,7 @@ function buildBody(request: FeroxRequest, variables: EnvVariable[]): string | nu
   const fields = parseFormBody(request.body).map((field) => ({
     ...field,
     key: interpolate(field.key, variables),
-    value: interpolate(field.value, variables),
+    value: isFormFileField(field) ? field.value : interpolate(field.value, variables),
   }));
   return serializeFormBody(fields);
 }

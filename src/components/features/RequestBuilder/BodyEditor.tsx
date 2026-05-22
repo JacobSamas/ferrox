@@ -1,6 +1,12 @@
 import { X } from 'lucide-react';
 import { arrayBufferToBase64 } from '../../../lib/binaryBody';
-import { emptyFormField, parseFormBody, serializeFormBody } from '../../../lib/formBody';
+import {
+  emptyFormField,
+  fileFieldDescription,
+  formFieldFileName,
+  parseFormBody,
+  serializeFormBody,
+} from '../../../lib/formBody';
 import { useRequestStore } from '../../../store/requestStore';
 import type { KeyValue } from '../../../types/common';
 import type { BodyType } from '../../../types/request';
@@ -31,6 +37,14 @@ export function BodyEditor() {
 
   function removeFormField(index: number) {
     setBody(serializeFormBody(formFields.filter((_, itemIndex) => itemIndex !== index)));
+  }
+
+  async function loadMultipartFile(index: number, file: File | null) {
+    if (!file) return;
+    updateFormField(index, {
+      value: arrayBufferToBase64(await file.arrayBuffer()),
+      description: fileFieldDescription(file.name),
+    });
   }
 
   async function loadBinaryFile(file: File | null) {
@@ -76,7 +90,10 @@ export function BodyEditor() {
       ) : bodyType === 'form' || bodyType === 'multipart' ? (
         <div className="key-value-editor">
           {formFields.map((field, index) => (
-            <div className="key-value-row" key={index}>
+            <div
+              className={`key-value-row ${bodyType === 'multipart' ? 'multipart-key-value-row' : ''}`}
+              key={index}
+            >
               <input
                 checked={field.enabled}
                 className="key-value-enabled"
@@ -89,10 +106,22 @@ export function BodyEditor() {
                 value={field.key}
               />
               <Input
-                onChange={(event) => updateFormField(index, { value: event.target.value })}
-                placeholder="Value"
-                value={field.value}
+                disabled={formFieldFileName(field) !== null}
+                onChange={(event) =>
+                  updateFormField(index, { value: event.target.value, description: null })
+                }
+                placeholder={formFieldFileName(field) ?? 'Value'}
+                value={formFieldFileName(field) ?? field.value}
               />
+              {bodyType === 'multipart' ? (
+                <Input
+                  aria-label="Multipart file"
+                  onChange={(event) =>
+                    void loadMultipartFile(index, event.target.files?.[0] ?? null)
+                  }
+                  type="file"
+                />
+              ) : null}
               <Button
                 aria-label="Remove form field"
                 icon={<X size={14} />}

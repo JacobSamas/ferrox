@@ -60,6 +60,27 @@ describe('buildCurlCommand', () => {
     expect(command).not.toContain('ignored');
     expect(command).not.toContain('--data-raw');
   });
+
+  it('exports multipart file bodies as file parts', () => {
+    const command = buildCurlCommand({
+      ...baseRequest,
+      headers: [],
+      body_type: 'multipart',
+      body: JSON.stringify([
+        {
+          key: 'avatar',
+          value: 'AAEC',
+          enabled: true,
+          description: 'ferrox:file:avatar.png',
+        },
+      ]),
+      auth_type: 'none',
+      auth_config: {},
+    });
+
+    expect(command).toContain("--form 'avatar=@avatar.png'");
+    expect(command).not.toContain('AAEC');
+  });
 });
 
 describe('parseCurlCommand', () => {

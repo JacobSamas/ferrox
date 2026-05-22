@@ -1,4 +1,4 @@
-import { encodeFormBody, parseFormBody } from './formBody';
+import { encodeFormBody, formFieldFileName, isFormFileField, parseFormBody } from './formBody';
 import type { FeroxRequest } from '../types/request';
 import type { KeyValue } from '../types/common';
 
@@ -16,7 +16,10 @@ export function buildCurlCommand(request: FeroxRequest): string {
   if (body !== null) {
     if (request.body_type === 'multipart') {
       for (const field of parseBodyFields(request.body)) {
-        lines.push(`--form ${shellQuote(`${field.key.trim()}=${field.value}`)}`);
+        const value = isFormFileField(field)
+          ? `@${formFieldFileName(field) ?? 'upload'}`
+          : field.value;
+        lines.push(`--form ${shellQuote(`${field.key.trim()}=${value}`)}`);
       }
     } else {
       lines.push(`--data-raw ${shellQuote(body)}`);

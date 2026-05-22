@@ -54,6 +54,35 @@ describe('validateRequest', () => {
     expect(validateRequest({ ...request, body_type: 'binary', body: 'AAEC' })).toBeNull();
   });
 
+  it('rejects invalid multipart file bodies', () => {
+    expect(
+      validateRequest({
+        ...request,
+        body_type: 'multipart',
+        body: JSON.stringify([
+          {
+            key: 'avatar',
+            value: 'not-base64',
+            enabled: true,
+            description: 'ferrox:file:avatar.png',
+          },
+        ]),
+      }),
+    ).toBe('Multipart file body is invalid');
+  });
+
+  it('accepts base64 multipart file bodies', () => {
+    expect(
+      validateRequest({
+        ...request,
+        body_type: 'multipart',
+        body: JSON.stringify([
+          { key: 'avatar', value: 'AAEC', enabled: true, description: 'ferrox:file:avatar.png' },
+        ]),
+      }),
+    ).toBeNull();
+  });
+
   it('validates required auth fields before execution', () => {
     expect(validateRequest({ ...request, auth_type: 'bearer', auth_config: {} })).toBe(
       'Bearer token is required',

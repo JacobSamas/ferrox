@@ -1,5 +1,7 @@
 import type { KeyValue } from '../types/common';
 
+const FORM_FILE_DESCRIPTION_PREFIX = 'ferrox:file:';
+
 export const emptyFormField = (): KeyValue => ({
   key: '',
   value: '',
@@ -33,6 +35,19 @@ export function encodeFormBody(body: string | null): string {
     encoded.append(field.key.trim(), field.value);
   }
   return encoded.toString();
+}
+
+export function fileFieldDescription(fileName: string): string {
+  return `${FORM_FILE_DESCRIPTION_PREFIX}${fileName}`;
+}
+
+export function formFieldFileName(field: KeyValue): string | null {
+  if (!field.description?.startsWith(FORM_FILE_DESCRIPTION_PREFIX)) return null;
+  return field.description.slice(FORM_FILE_DESCRIPTION_PREFIX.length) || 'upload';
+}
+
+export function isFormFileField(field: KeyValue): boolean {
+  return formFieldFileName(field) !== null;
 }
 
 function parseJsonFormBody(body: string): KeyValue[] | null {

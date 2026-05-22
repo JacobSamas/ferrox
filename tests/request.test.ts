@@ -65,6 +65,43 @@ describe('request helpers', () => {
     );
   });
 
+  it('keeps multipart file bodies byte-safe before execution', () => {
+    const request = buildExecutableRequest(
+      {
+        ...baseRequest,
+        body_type: 'multipart',
+        body: JSON.stringify([
+          {
+            key: 'avatar',
+            value: 'e3thcGlLZXl9fQ==',
+            enabled: true,
+            description: 'ferrox:file:avatar.png',
+          },
+        ]),
+      },
+      [],
+      [
+        {
+          id: 'var-1',
+          environment_id: 'env-1',
+          key: 'apiKey',
+          value: 'secret-value',
+          is_secret: true,
+          is_enabled: true,
+        },
+      ],
+    );
+
+    expect(JSON.parse(request.body ?? '')).toEqual([
+      {
+        key: 'avatar',
+        value: 'e3thcGlLZXl9fQ==',
+        enabled: true,
+        description: 'ferrox:file:avatar.png',
+      },
+    ]);
+  });
+
   it('keeps binary request bodies byte-safe before execution', () => {
     const request = buildExecutableRequest(
       {
