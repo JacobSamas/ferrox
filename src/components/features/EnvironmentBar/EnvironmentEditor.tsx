@@ -1,4 +1,4 @@
-import { Download, Save, Trash2, Upload } from 'lucide-react';
+import { Download, Save, Search, Trash2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useEnvironments } from '../../../hooks/useEnvironments';
 import {
@@ -17,11 +17,18 @@ export function EnvironmentEditor() {
   const [environmentName, setEnvironmentName] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
   const [editorMessage, setEditorMessage] = useState<string | null>(null);
+  const [variableSearch, setVariableSearch] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const environments = useEnvironmentStore((state) => state.environments);
   const activeEnvironmentId = useEnvironmentStore((state) => state.activeEnvironmentId);
   const { activate, create, deleteVariable, rename, remove, upsertVariable } = useEnvironments();
   const activeEnvironment = environments.find((environment) => environment.id === activeEnvironmentId);
+  const normalizedVariableSearch = variableSearch.trim().toLowerCase();
+  const visibleVariables = activeEnvironment
+    ? activeEnvironment.variables.filter((variable) =>
+        normalizedVariableSearch ? variableMatchesSearch(variable, normalizedVariableSearch) : true,
+      )
+    : [];
 
   useEffect(() => {
     setEnvironmentName(activeEnvironment?.name ?? '');
@@ -189,8 +196,23 @@ export function EnvironmentEditor() {
           {editorMessage}
         </span>
       ) : null}
-      <span className="environment-editor-title">Variables</span>
-      {activeEnvironment.variables.map((variable) => (
+      <div className="environment-variable-toolbar">
+        <span className="environment-editor-title">
+          {normalizedVariableSearch
+            ? `${visibleVariables.length}/${activeEnvironment.variables.length} variables`
+            : 'Variables'}
+        </span>
+        <label className="environment-variable-search">
+          <Search size={14} />
+          <Input
+            aria-label="Search environment variables"
+            onChange={(event) => setVariableSearch(event.target.value)}
+            placeholder="Search variables"
+            value={variableSearch}
+          />
+        </label>
+      </div>
+      {visibleVariables.map((variable) => (
         <VariableRow
           onDelete={removeVariable}
           key={variable.id}
@@ -198,6 +220,9 @@ export function EnvironmentEditor() {
           variable={variable}
         />
       ))}
+      {activeEnvironment.variables.length > 0 && visibleVariables.length === 0 ? (
+        <span className="environment-variable-empty">No matching variables</span>
+      ) : null}
       <VariableRow
         onChange={setDraft}
         onDelete={removeVariable}
@@ -284,4 +309,8 @@ function emptyVariable(environmentId: string): EnvVariable {
     is_secret: false,
     is_enabled: true,
   };
+}
+
+function variableMatchesSearch(variable: EnvVariable, query: string): boolean {
+  return variable.key.toLowerCase().includes(query) || variable.value.toLowerCase().includes(query);
 }

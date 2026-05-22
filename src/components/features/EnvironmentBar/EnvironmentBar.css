@@ -46,6 +46,21 @@
   gap: var(--space-2);
 }
 
+.environment-variable-toolbar {
+  display: grid;
+  grid-template-columns: auto minmax(180px, 320px);
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.environment-variable-search {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+}
+
 .environment-variable-row {
   display: grid;
   grid-template-columns: 28px minmax(120px, 1fr) minmax(160px, 2fr) auto 82px 34px;
@@ -65,4 +80,15 @@
   gap: var(--space-1);
   color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
+}
+
+.environment-variable-empty {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  border: 1px dashed var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  padding: 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
 }
