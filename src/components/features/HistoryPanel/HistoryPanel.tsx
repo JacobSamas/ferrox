@@ -1,4 +1,4 @@
-import { RefreshCcw, Trash2 } from 'lucide-react';
+import { RefreshCcw, Search, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { formatDuration } from '../../../lib/format';
 import { parseHistoryRequest, parseHistoryResponse } from '../../../lib/history';
@@ -9,16 +9,22 @@ import { useResponseStore } from '../../../store/responseStore';
 import { useTabStore } from '../../../store/tabStore';
 import { Button } from '../../ui/Button';
 import { Badge } from '../../ui/Badge';
+import { Input } from '../../ui/Input';
 import './HistoryPanel.css';
 
 export function HistoryPanel() {
   const [entries, setEntries] = useState<HistoryEntry[]>([]);
+  const [searchTerm, setSearchTerm] = useState('');
   const loadHistoryRequest = useRequestStore((state) => state.loadHistoryRequest);
   const setResponse = useResponseStore((state) => state.setResponse);
   const setTabResponse = useResponseStore((state) => state.setTabResponse);
   const activeTabId = useTabStore((state) => state.activeTabId);
   const setActiveCollectionId = useCollectionStore((state) => state.setActiveCollectionId);
   const setActiveRequestId = useCollectionStore((state) => state.setActiveRequestId);
+  const normalizedSearchTerm = searchTerm.trim().toLowerCase();
+  const visibleEntries = normalizedSearchTerm
+    ? entries.filter((entry) => historyEntryMatchesSearch(entry, normalizedSearchTerm))
+    : entries;
 
   async function refresh() {
     setEntries(await api.getHistory(50));
@@ -45,7 +51,7 @@ export function HistoryPanel() {
   return (
     <section className="history-panel">
       <div className="history-header">
-        <span>History</span>
+        <span>{normalizedSearchTerm ? `${visibleEntries.length}/${entries.length} history` : 'History'}</span>
         <div className="history-actions">
           <Button
             aria-label="Refresh history"
@@ -61,8 +67,17 @@ export function HistoryPanel() {
           />
         </div>
       </div>
+      <label className="history-search">
+        <Search size={14} />
+        <Input
+          aria-label="Search history"
+          onChange={(event) => setSearchTerm(event.target.value)}
+          placeholder="Search method, URL, or status"
+          value={searchTerm}
+        />
+      </label>
       <div className="history-list">
-        {entries.map((entry) => (
+        {visibleEntries.map((entry) => (
           <HistoryRow
             entry={entry}
             key={entry.id}
@@ -79,8 +94,19 @@ export function HistoryPanel() {
           />
         ))}
         {entries.length === 0 ? <span className="history-empty">No requests yet</span> : null}
+        {entries.length > 0 && visibleEntries.length === 0 ? (
+          <span className="history-empty">No matching history</span>
+        ) : null}
       </div>
     </section>
+  );
+}
+
+function historyEntryMatchesSearch(entry: HistoryEntry, term: string): boolean {
+  return (
+    entry.method.toLowerCase().includes(term) ||
+    entry.url.toLowerCase().includes(term) ||
+    String(entry.status ?? 'ERR').toLowerCase().includes(term)
   );
 }
 
