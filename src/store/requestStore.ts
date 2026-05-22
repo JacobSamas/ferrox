@@ -2,6 +2,12 @@ import { create } from 'zustand';
 import type { AuthType, BodyType, FeroxRequest, HttpMethod, Request } from '../types/request';
 import type { KeyValue } from '../types/common';
 
+export interface RequestDraft {
+  request: FeroxRequest;
+  name: string;
+  queryParams: KeyValue[];
+}
+
 const initialRequest = (): FeroxRequest => ({
   method: 'GET',
   url: 'https://httpbin.org/get',
@@ -19,10 +25,18 @@ const emptyPair = (): KeyValue => ({
   description: null,
 });
 
+export const initialRequestDraft = (): RequestDraft => ({
+  request: initialRequest(),
+  name: 'Untitled request',
+  queryParams: [],
+});
+
 interface RequestState {
   activeRequest: FeroxRequest;
   activeRequestName: string;
   queryParams: KeyValue[];
+  currentDraft: () => RequestDraft;
+  loadDraft: (draft: RequestDraft) => void;
   newRequest: () => void;
   loadRequest: (request: Request) => void;
   loadHistoryRequest: (request: FeroxRequest, name: string) => void;
@@ -41,10 +55,24 @@ interface RequestState {
   setAuthField: (key: string, value: string) => void;
 }
 
-export const useRequestStore = create<RequestState>((set) => ({
+export const useRequestStore = create<RequestState>((set, get) => ({
   activeRequest: initialRequest(),
   activeRequestName: 'Untitled request',
   queryParams: [],
+  currentDraft: () => {
+    const state = get();
+    return {
+      request: cloneRequest(state.activeRequest),
+      name: state.activeRequestName,
+      queryParams: state.queryParams.map((param) => ({ ...param })),
+    };
+  },
+  loadDraft: (draft) =>
+    set({
+      activeRequest: cloneRequest(draft.request),
+      activeRequestName: draft.name,
+      queryParams: draft.queryParams.map((param) => ({ ...param })),
+    }),
   newRequest: () =>
     set({
       activeRequest: initialRequest(),
@@ -149,6 +177,14 @@ export const useRequestStore = create<RequestState>((set) => ({
       },
     })),
 }));
+
+function cloneRequest(request: FeroxRequest): FeroxRequest {
+  return {
+    ...request,
+    headers: request.headers.map((header) => ({ ...header })),
+    auth_config: structuredClone(request.auth_config),
+  };
+}
 
 function splitUrlAndQueryParams(url: string): { url: string; queryParams: KeyValue[] } {
   try {

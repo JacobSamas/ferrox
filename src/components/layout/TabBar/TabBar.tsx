@@ -9,18 +9,36 @@ import './TabBar.css';
 export function TabBar() {
   const tabs = useTabStore((state) => state.tabs);
   const activeTabId = useTabStore((state) => state.activeTabId);
+  const addTab = useTabStore((state) => state.addTab);
   const setActiveTabId = useTabStore((state) => state.setActiveTabId);
+  const updateTabDraft = useTabStore((state) => state.updateTabDraft);
+  const activeRequestName = useRequestStore((state) => state.activeRequestName);
+  const currentDraft = useRequestStore((state) => state.currentDraft);
+  const loadDraft = useRequestStore((state) => state.loadDraft);
   const newRequest = useRequestStore((state) => state.newRequest);
   const setActiveCollectionId = useCollectionStore((state) => state.setActiveCollectionId);
   const setActiveRequestId = useCollectionStore((state) => state.setActiveRequestId);
   const setResponse = useResponseStore((state) => state.setResponse);
 
   function startNewRequest() {
-    setActiveTabId('scratch');
+    updateTabDraft(activeTabId, currentDraft());
+    addTab();
     setActiveCollectionId(null);
     setActiveRequestId(null);
     setResponse(null);
     newRequest();
+  }
+
+  function selectTab(tabId: string) {
+    if (tabId === activeTabId) return;
+    const nextTab = tabs.find((tab) => tab.id === tabId);
+    if (!nextTab) return;
+    updateTabDraft(activeTabId, currentDraft());
+    loadDraft(nextTab.draft);
+    setActiveTabId(tabId);
+    setActiveCollectionId(null);
+    setActiveRequestId(null);
+    setResponse(null);
   }
 
   return (
@@ -29,10 +47,10 @@ export function TabBar() {
         <button
           className={tab.id === activeTabId ? 'tabbar-tab active' : 'tabbar-tab'}
           key={tab.id}
-          onClick={() => setActiveTabId(tab.id)}
+          onClick={() => selectTab(tab.id)}
           type="button"
         >
-          {tab.title}
+          {tab.id === activeTabId ? activeRequestName : tab.title}
         </button>
       ))}
       <Button

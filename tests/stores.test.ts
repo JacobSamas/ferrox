@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { useRequestStore } from '../src/store/requestStore';
+import { useTabStore } from '../src/store/tabStore';
 
 describe('request store', () => {
   it('resets the active request for a new scratch request', () => {
@@ -28,5 +29,31 @@ describe('request store', () => {
       auth_type: 'none',
       auth_config: {},
     });
+  });
+});
+
+describe('tab store', () => {
+  it('stores independent request drafts per scratch tab', () => {
+    useRequestStore.getState().newRequest();
+    const firstDraft = useRequestStore.getState().currentDraft();
+    const secondDraft = {
+      ...firstDraft,
+      name: 'Create user',
+      request: {
+        ...firstDraft.request,
+        method: 'POST' as const,
+        url: 'https://api.example.com/users',
+      },
+    };
+
+    const tab = useTabStore.getState().addTab(secondDraft);
+    useTabStore.getState().updateTabDraft('scratch', firstDraft);
+    useRequestStore.getState().loadDraft(tab.draft);
+
+    expect(useRequestStore.getState().activeRequestName).toBe('Create user');
+    expect(useRequestStore.getState().activeRequest.method).toBe('POST');
+    expect(useTabStore.getState().tabs.find((item) => item.id === tab.id)?.title).toBe(
+      'Create user',
+    );
   });
 });
