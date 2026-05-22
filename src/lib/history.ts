@@ -43,6 +43,7 @@ export function parseHistoryResponse(snapshot: unknown): FeroxResponse | null {
   const statusText = snapshot.status_text;
   const headers = parseKeyValues(snapshot.headers);
   const body = snapshot.body;
+  const bodyEncoding = snapshot.body_encoding;
   const bodySizeBytes = snapshot.body_size_bytes;
   const durationMs = snapshot.duration_ms;
   const isJson = snapshot.is_json;
@@ -51,6 +52,13 @@ export function parseHistoryResponse(snapshot: unknown): FeroxResponse | null {
   if (typeof statusText !== 'string') return null;
   if (!headers) return null;
   if (typeof body !== 'string') return null;
+  if (
+    bodyEncoding !== undefined &&
+    bodyEncoding !== 'text' &&
+    bodyEncoding !== 'base64'
+  ) {
+    return null;
+  }
   if (typeof bodySizeBytes !== 'number') return null;
   if (typeof durationMs !== 'number') return null;
   if (typeof isJson !== 'boolean') return null;
@@ -60,6 +68,7 @@ export function parseHistoryResponse(snapshot: unknown): FeroxResponse | null {
     status_text: statusText,
     headers,
     body,
+    body_encoding: bodyEncoding ?? 'text',
     body_size_bytes: bodySizeBytes,
     duration_ms: durationMs,
     is_json: isJson,

@@ -86,9 +86,17 @@ pub struct FeroxResponse {
     pub status_text: String,
     pub headers: Vec<KeyValue>,
     pub body: String,
+    pub body_encoding: ResponseBodyEncoding,
     pub body_size_bytes: usize,
     pub duration_ms: u64,
     pub is_json: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ResponseBodyEncoding {
+    Text,
+    Base64,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]

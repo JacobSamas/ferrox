@@ -17,6 +17,7 @@ describe('history snapshot parsing', () => {
       status_text: 'Created',
       headers: [],
       body: '{"ok":true}',
+      body_encoding: 'text',
       body_size_bytes: 11,
       duration_ms: 42,
       is_json: true,

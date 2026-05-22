@@ -19,16 +19,18 @@ export function ResponseBody({ response }: ResponseBodyProps) {
   const [viewMode, setViewMode] = useState<BodyViewMode>(response.is_json ? 'pretty' : 'raw');
   const [query, setQuery] = useState('');
   const [copied, setCopied] = useState(false);
-  const body = viewMode === 'pretty' && response.is_json ? prettyJson(response.body) : response.body;
+  const isBinary = response.body_encoding === 'base64';
+  const body = responseBodyText(response, viewMode, isBinary);
   const matchCount = useMemo(() => countMatches(body, query), [body, query]);
-  const tokens = useMemo(() => (response.is_json && viewMode === 'pretty' ? tokenizeJson(body) : null), [
+  const tokens = useMemo(() => (!isBinary && response.is_json && viewMode === 'pretty' ? tokenizeJson(body) : null), [
     body,
+    isBinary,
     response.is_json,
     viewMode,
   ]);
 
   async function copyBody() {
-    await navigator.clipboard.writeText(body);
+    await navigator.clipboard.writeText(isBinary ? response.body : body);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1200);
   }
@@ -74,6 +76,13 @@ export function ResponseBody({ response }: ResponseBodyProps) {
       </pre>
     </div>
   );
+}
+
+function responseBodyText(response: FeroxResponse, viewMode: BodyViewMode, isBinary: boolean): string {
+  if (isBinary) {
+    return `Binary response encoded as base64 (${response.body_size_bytes} bytes). Use Save to download the original body.`;
+  }
+  return viewMode === 'pretty' && response.is_json ? prettyJson(response.body) : response.body;
 }
 
 function renderSearchSegments(value: string, query: string, keyPrefix: string) {

@@ -21,7 +21,7 @@ export function responseBodyMimeType(response: FeroxResponse): string {
 }
 
 export function downloadResponseBody(response: FeroxResponse) {
-  const blob = new Blob([response.body], { type: responseBodyMimeType(response) });
+  const blob = new Blob([responseBodyBytes(response)], { type: responseBodyMimeType(response) });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
@@ -30,6 +30,17 @@ export function downloadResponseBody(response: FeroxResponse) {
   anchor.click();
   anchor.remove();
   URL.revokeObjectURL(url);
+}
+
+export function responseBodyBytes(response: FeroxResponse): ArrayBuffer | string {
+  if (response.body_encoding !== 'base64') return response.body;
+
+  const binary = atob(response.body);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes.buffer;
 }
 
 function responseBodyExtension(response: FeroxResponse): string {
