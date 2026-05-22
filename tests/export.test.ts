@@ -13,9 +13,24 @@ const collection: Collection = {
   updated_at: 1,
 };
 
-const request = (id: string, name: string, sortOrder: number): Request => ({
+const childCollection: Collection = {
+  id: 'child-collection-id',
+  name: 'Invoices',
+  description: null,
+  parent_id: collection.id,
+  sort_order: 0,
+  created_at: 1,
+  updated_at: 1,
+};
+
+const request = (
+  id: string,
+  name: string,
+  sortOrder: number,
+  collectionId = collection.id,
+): Request => ({
   id,
-  collection_id: collection.id,
+  collection_id: collectionId,
   name,
   method: 'GET',
   url: `https://api.example.com/${id}`,
@@ -40,6 +55,22 @@ describe('collection export', () => {
 
     expect(exported.schema_version).toBe(1);
     expect(exported.requests.map((item) => item.id)).toEqual(['first', 'second']);
+  });
+
+  it('serializes descendant collections and their requests', () => {
+    const exported = JSON.parse(
+      buildCollectionExport(
+        collection,
+        [
+          request('child-request', 'Child request', 0, childCollection.id),
+          request('root-request', 'Root request', 0),
+        ],
+        [childCollection],
+      ),
+    ) as { collections: Collection[]; requests: Request[] };
+
+    expect(exported.collections.map((item) => item.id)).toEqual([childCollection.id]);
+    expect(exported.requests.map((item) => item.id)).toEqual(['child-request', 'root-request']);
   });
 
   it('builds git-friendly ferrox file names', () => {

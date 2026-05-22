@@ -4,13 +4,19 @@ import type { Request } from '../types/request';
 export interface FerroxCollectionFile {
   schema_version: 1;
   collection: Collection;
+  collections?: Collection[];
   requests: Request[];
 }
 
-export function buildCollectionExport(collection: Collection, requests: Request[]): string {
+export function buildCollectionExport(
+  collection: Collection,
+  requests: Request[],
+  collections: Collection[] = [],
+): string {
   const file: FerroxCollectionFile = {
     schema_version: 1,
     collection,
+    collections: sortCollections(collections),
     requests: [...requests].sort(compareRequests),
   };
   return `${JSON.stringify(file, null, 2)}\n`;
@@ -33,8 +39,22 @@ export function downloadTextFile(fileName: string, content: string) {
 }
 
 function compareRequests(first: Request, second: Request): number {
+  if (first.collection_id !== second.collection_id) {
+    return first.collection_id.localeCompare(second.collection_id);
+  }
   if (first.sort_order !== second.sort_order) return first.sort_order - second.sort_order;
   return first.name.localeCompare(second.name);
+}
+
+function sortCollections(collections: Collection[]): Collection[] | undefined {
+  if (collections.length === 0) return undefined;
+  return [...collections].sort((first, second) => {
+    const firstParent = first.parent_id ?? '';
+    const secondParent = second.parent_id ?? '';
+    if (firstParent !== secondParent) return firstParent.localeCompare(secondParent);
+    if (first.sort_order !== second.sort_order) return first.sort_order - second.sort_order;
+    return first.name.localeCompare(second.name);
+  });
 }
 
 function slugify(value: string): string {

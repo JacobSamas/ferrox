@@ -2,7 +2,7 @@ import { Copy, Download, FileText, Folder, FolderPlus, MoveDown, MoveUp, Trash2 
 import { useCollections } from '../../../hooks/useCollections';
 import { buildCollectionExport, collectionExportFileName, downloadTextFile } from '../../../lib/export';
 import { api } from '../../../lib/tauri';
-import type { CollectionItem } from '../../../types/collection';
+import type { Collection, CollectionItem } from '../../../types/collection';
 import type { Request } from '../../../types/request';
 import { Button } from '../../ui/Button';
 import './CollectionNode.css';
@@ -59,10 +59,14 @@ export function CollectionNode({
   }
 
   async function exportCollection() {
-    const latestRequests = await api.getRequests(collection.id);
+    const subtreeCollections = flattenChildCollections(item);
+    const collectionIds = [collection.id, ...subtreeCollections.map((child) => child.id)];
+    const latestRequests = (
+      await Promise.all(collectionIds.map((collectionId) => api.getRequests(collectionId)))
+    ).flat();
     downloadTextFile(
       collectionExportFileName(collection),
-      buildCollectionExport(collection, latestRequests),
+      buildCollectionExport(collection, latestRequests, subtreeCollections),
     );
   }
 
@@ -184,4 +188,8 @@ function compareCollectionItems(first: CollectionItem, second: CollectionItem): 
 function compareRequests(first: Request, second: Request): number {
   if (first.sort_order !== second.sort_order) return first.sort_order - second.sort_order;
   return first.name.localeCompare(second.name);
+}
+
+function flattenChildCollections(item: CollectionItem): Collection[] {
+  return item.children.flatMap((child) => [child.collection, ...flattenChildCollections(child)]);
 }

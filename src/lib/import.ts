@@ -116,11 +116,14 @@ export function importFiles(files: ImportFileInput[]): ImportedCollection {
 }
 
 function importFerroxCollection(file: FerroxCollectionFile, fileName: string): ImportedCollection {
+  const folderPaths = buildFerroxFolderPaths(file);
   return {
     name: file.collection.name.trim() || stripFerroxExtension(fileName),
     variables: [],
     requests: file.requests.map((request) => ({
       name: request.name,
+      folderPath:
+        typeof request.collection_id === 'string' ? folderPaths.get(request.collection_id) : undefined,
       method: normalizeMethod(request.method),
       url: request.url,
       headers: normalizeKeyValues(request.headers),
@@ -130,6 +133,35 @@ function importFerroxCollection(file: FerroxCollectionFile, fileName: string): I
       auth_config: isRecord(request.auth_config) ? request.auth_config : {},
     })),
   };
+}
+
+function buildFerroxFolderPaths(file: FerroxCollectionFile): Map<string, string[]> {
+  const folderPaths = new Map<string, string[]>();
+  const rootId = typeof file.collection.id === 'string' ? file.collection.id : '';
+  const collections = (file.collections ?? []).filter((collection) => typeof collection.id === 'string');
+  const byId = new Map(collections.map((collection) => [collection.id, collection]));
+
+  function resolve(collectionId: string): string[] | undefined {
+    if (!collectionId || collectionId === rootId) return undefined;
+    const existing = folderPaths.get(collectionId);
+    if (existing) return existing;
+
+    const collection = byId.get(collectionId);
+    if (!collection || typeof collection.name !== 'string') return undefined;
+    const parentPath =
+      typeof collection.parent_id === 'string' ? resolve(collection.parent_id) ?? [] : [];
+    const path = [...parentPath, collection.name];
+    folderPaths.set(collectionId, path);
+    return path;
+  }
+
+  for (const request of file.requests) {
+    if (typeof request.collection_id === 'string') {
+      resolve(request.collection_id);
+    }
+  }
+
+  return folderPaths;
 }
 
 function importPostmanCollection(collection: PostmanCollection, fileName: string): ImportedCollection {
@@ -596,13 +628,22 @@ interface PostmanVariable {
 interface FerroxCollectionFile {
   schema_version: 1;
   collection: {
+    id?: string;
     name: string;
   };
+  collections?: FerroxFileCollection[];
   requests: FerroxFileRequest[];
+}
+
+interface FerroxFileCollection {
+  id: string;
+  name: string;
+  parent_id?: string | null;
 }
 
 interface FerroxFileRequest {
   name: string;
+  collection_id?: unknown;
   method: unknown;
   url: string;
   headers: KeyValueLike[];

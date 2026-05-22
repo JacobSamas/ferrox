@@ -224,6 +224,50 @@ body:json {
     });
   });
 
+  it('imports Ferrox sidecar collection folders', () => {
+    const imported = importCollection(
+      JSON.stringify({
+        schema_version: 1,
+        collection: {
+          id: 'root',
+          name: 'Billing API',
+        },
+        collections: [
+          {
+            id: 'folder',
+            name: 'Invoices',
+            parent_id: 'root',
+          },
+          {
+            id: 'nested-folder',
+            name: 'Archive',
+            parent_id: 'folder',
+          },
+        ],
+        requests: [
+          {
+            id: 'request',
+            collection_id: 'nested-folder',
+            name: 'List archived invoices',
+            method: 'GET',
+            url: 'https://api.example.com/invoices/archive',
+            headers: [],
+            body_type: 'none',
+            body: null,
+            auth_type: 'none',
+            auth_config: {},
+          },
+        ],
+      }),
+      'billing.ferrox.json',
+    );
+
+    expect(imported.requests[0]).toMatchObject({
+      name: 'List archived invoices',
+      folderPath: ['Invoices', 'Archive'],
+    });
+  });
+
   it('normalizes Postman form bodies and API key placement', () => {
     const imported = importCollection(
       JSON.stringify({
