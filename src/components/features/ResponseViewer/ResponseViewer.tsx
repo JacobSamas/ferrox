@@ -1,10 +1,14 @@
+import { useState } from 'react';
 import { useResponseStore } from '../../../store/responseStore';
 import { ResponseBody } from './ResponseBody';
 import { ResponseHeaders } from './ResponseHeaders';
 import { ResponseMeta } from './ResponseMeta';
 import './ResponseViewer.css';
 
+type ResponsePane = 'body' | 'headers';
+
 export function ResponseViewer() {
+  const [activePane, setActivePane] = useState<ResponsePane>('body');
   const response = useResponseStore((state) => state.lastResponse);
 
   if (!response) {
@@ -13,10 +17,32 @@ export function ResponseViewer() {
 
   return (
     <section className="response-viewer">
-      <ResponseMeta response={response} />
+      <div className="response-meta-row">
+        <ResponseMeta response={response} />
+        <div className="response-tabs">
+          <button
+            className={activePane === 'body' ? 'response-tab active' : 'response-tab'}
+            onClick={() => setActivePane('body')}
+            type="button"
+          >
+            Body
+          </button>
+          <button
+            className={activePane === 'headers' ? 'response-tab active' : 'response-tab'}
+            onClick={() => setActivePane('headers')}
+            type="button"
+          >
+            Headers
+          </button>
+        </div>
+      </div>
       <div className="response-content">
-        <ResponseBody response={response} />
-        <ResponseHeaders headers={response.headers} />
+        <div className={activePane === 'body' ? 'response-pane active' : 'response-pane'}>
+          <ResponseBody response={response} />
+        </div>
+        <div className={activePane === 'headers' ? 'response-pane active' : 'response-pane'}>
+          <ResponseHeaders headers={response.headers} />
+        </div>
       </div>
     </section>
   );

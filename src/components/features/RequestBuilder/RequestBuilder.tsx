@@ -86,7 +86,7 @@ export function RequestBuilder() {
   }
 
   return (
-    <section className="request-builder">
+    <section className="request-builder" data-active-tab={activeTab.toLowerCase()}>
       <div className="request-title-row">
         <Input
           onChange={(event) => setName(event.target.value)}
