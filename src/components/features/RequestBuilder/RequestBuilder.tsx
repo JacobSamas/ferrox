@@ -4,7 +4,7 @@ import { useCollections } from '../../../hooks/useCollections';
 import { useRequest } from '../../../hooks/useRequest';
 import { useKeyboard } from '../../../hooks/useKeyboard';
 import { buildCurlCommand, parseCurlCommand } from '../../../lib/curl';
-import { buildExecutableRequest } from '../../../lib/request';
+import { buildExecutableRequest, unresolvedRequestVariables } from '../../../lib/request';
 import { useCollectionStore } from '../../../store/collectionStore';
 import { useEnvironmentStore } from '../../../store/environmentStore';
 import { useRequestStore } from '../../../store/requestStore';
@@ -65,6 +65,11 @@ export function RequestBuilder() {
     ? requestsByCollectionId[activeCollectionId]?.find((item) => item.id === activeRequestId)
     : undefined;
   const isDetachedDraft = !activeCollectionId;
+  const activeEnvironment = environments.find((environment) => environment.id === activeEnvironmentId);
+  const unresolvedVariables = useMemo(
+    () => unresolvedRequestVariables(request, queryParams, activeEnvironment?.variables ?? []),
+    [activeEnvironment?.variables, queryParams, request],
+  );
 
   useEffect(() => {
     if (!isDetachedDraft) return;
@@ -107,7 +112,6 @@ export function RequestBuilder() {
   }
 
   async function copyCurlCommand() {
-    const activeEnvironment = environments.find((environment) => environment.id === activeEnvironmentId);
     const executableRequest = buildExecutableRequest(
       request,
       queryParams,
@@ -248,6 +252,11 @@ export function RequestBuilder() {
           {isLoading ? 'Sending' : 'Send'}
         </Button>
       </div>
+      {unresolvedVariables.length > 0 ? (
+        <div className="request-variable-warning" role="status">
+          Missing variables: {unresolvedVariables.join(', ')}
+        </div>
+      ) : null}
       <div className="request-editor-tabs">
         {EDITOR_TABS.map((tab) => (
           <button

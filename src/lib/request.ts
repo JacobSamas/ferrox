@@ -1,4 +1,4 @@
-import { interpolate } from './interpolate';
+import { interpolate, referencedVariables } from './interpolate';
 import { encodeFormBody, isFormFileField, parseFormBody, serializeFormBody } from './formBody';
 import type { EnvVariable } from '../types/environment';
 import type { FeroxRequest } from '../types/request';
@@ -57,6 +57,19 @@ export function buildEncodedFormBody(body: string | null): string {
   return encodeFormBody(body);
 }
 
+export function unresolvedRequestVariables(
+  request: FeroxRequest,
+  queryParams: KeyValue[],
+  variables: EnvVariable[],
+): string[] {
+  const enabled = new Set(
+    variables.filter((variable) => variable.is_enabled).map((variable) => variable.key),
+  );
+  return [...requestVariableReferences(request, queryParams)]
+    .filter((key) => !enabled.has(key))
+    .sort((first, second) => first.localeCompare(second));
+}
+
 function interpolateAuthConfig(
   value: Record<string, unknown>,
   variables: EnvVariable[],
@@ -66,6 +79,63 @@ function interpolateAuthConfig(
     interpolated[key] = interpolateUnknown(item, variables);
   }
   return interpolated;
+}
+
+function requestVariableReferences(request: FeroxRequest, queryParams: KeyValue[]): Set<string> {
+  const keys = new Set<string>();
+  collectStringReferences(request.url, keys);
+  for (const param of queryParams) {
+    if (!param.enabled) continue;
+    collectStringReferences(param.key, keys);
+    collectStringReferences(param.value, keys);
+  }
+  for (const header of request.headers) {
+    if (!header.enabled) continue;
+    collectStringReferences(header.key, keys);
+    collectStringReferences(header.value, keys);
+  }
+  collectBodyReferences(request, keys);
+  collectUnknownReferences(request.auth_config, keys);
+  return keys;
+}
+
+function collectBodyReferences(request: FeroxRequest, keys: Set<string>) {
+  if (!request.body || request.body_type === 'binary') return;
+  if (request.body_type !== 'form' && request.body_type !== 'multipart') {
+    collectStringReferences(request.body, keys);
+    return;
+  }
+  for (const field of parseFormBody(request.body)) {
+    if (!field.enabled) continue;
+    collectStringReferences(field.key, keys);
+    if (!isFormFileField(field)) {
+      collectStringReferences(field.value, keys);
+    }
+  }
+}
+
+function collectUnknownReferences(value: unknown, keys: Set<string>) {
+  if (typeof value === 'string') {
+    collectStringReferences(value, keys);
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      collectUnknownReferences(item, keys);
+    }
+    return;
+  }
+  if (isRecord(value)) {
+    for (const item of Object.values(value)) {
+      collectUnknownReferences(item, keys);
+    }
+  }
+}
+
+function collectStringReferences(value: string, keys: Set<string>) {
+  for (const key of referencedVariables(value)) {
+    keys.add(key);
+  }
 }
 
 function interpolateUnknown(value: unknown, variables: EnvVariable[]): unknown {

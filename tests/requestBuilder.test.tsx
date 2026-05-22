@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RequestBuilder } from '../src/components/features/RequestBuilder/RequestBuilder';
 import { useCollectionStore } from '../src/store/collectionStore';
 import { useEnvironmentStore } from '../src/store/environmentStore';
@@ -17,6 +17,10 @@ vi.mock('../src/hooks/useCollections', () => ({
 }));
 
 describe('RequestBuilder', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     saveRequest.mockResolvedValue(undefined);
@@ -100,5 +104,48 @@ describe('RequestBuilder', () => {
         sort_order: 5,
       }),
     );
+  });
+
+  it('shows unresolved environment variables for the active request', () => {
+    useRequestStore.getState().loadHistoryRequest(
+      {
+        method: 'GET',
+        url: 'https://{{host}}/users',
+        headers: [
+          { key: 'Authorization', value: 'Bearer {{token}}', enabled: true, description: null },
+        ],
+        body_type: 'none',
+        body: null,
+        auth_type: 'none',
+        auth_config: {},
+      },
+      'Missing variable request',
+    );
+    useEnvironmentStore.setState({
+      activeEnvironmentId: 'env-1',
+      environments: [
+        {
+          id: 'env-1',
+          name: 'Local',
+          is_active: true,
+          created_at: 1,
+          updated_at: 1,
+          variables: [
+            {
+              id: 'variable-1',
+              environment_id: 'env-1',
+              key: 'token',
+              value: 'secret-token',
+              is_secret: true,
+              is_enabled: true,
+            },
+          ],
+        },
+      ],
+    });
+
+    render(<RequestBuilder />);
+
+    expect(screen.getByText('Missing variables: host')).toBeTruthy();
   });
 });

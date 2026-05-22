@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildEncodedFormBody, buildExecutableRequest } from '../src/lib/request';
+import { buildEncodedFormBody, buildExecutableRequest, unresolvedRequestVariables } from '../src/lib/request';
 import type { FeroxRequest } from '../src/types/request';
 
 const baseRequest: FeroxRequest = {
@@ -156,5 +156,63 @@ describe('request helpers', () => {
       value: 'secret-value',
       nested: { token: 'secret-value' },
     });
+  });
+
+  it('finds unresolved request variables across executable request fields', () => {
+    const missing = unresolvedRequestVariables(
+      {
+        ...baseRequest,
+        url: 'https://{{host}}/users',
+        headers: [
+          { key: 'Authorization', value: 'Bearer {{token}}', enabled: true, description: null },
+          { key: 'Disabled', value: '{{ignored}}', enabled: false, description: null },
+        ],
+        body_type: 'json',
+        body: '{"email":"{{email}}"}',
+        auth_config: { apiKey: '{{token}}', nested: { secret: '{{disabledSecret}}' } },
+      },
+      [{ key: 'page', value: '{{page}}', enabled: true, description: null }],
+      [
+        {
+          id: 'var-1',
+          environment_id: 'env-1',
+          key: 'token',
+          value: 'secret-value',
+          is_secret: true,
+          is_enabled: true,
+        },
+        {
+          id: 'var-2',
+          environment_id: 'env-1',
+          key: 'disabledSecret',
+          value: 'disabled',
+          is_secret: true,
+          is_enabled: false,
+        },
+      ],
+    );
+
+    expect(missing).toEqual(['disabledSecret', 'email', 'host', 'page']);
+  });
+
+  it('ignores binary and multipart file body bytes when finding unresolved variables', () => {
+    const missing = unresolvedRequestVariables(
+      {
+        ...baseRequest,
+        body_type: 'multipart',
+        body: JSON.stringify([
+          {
+            key: 'avatar',
+            value: 'e3thcGlLZXl9fQ==',
+            enabled: true,
+            description: 'ferrox:file:avatar.png',
+          },
+        ]),
+      },
+      [],
+      [],
+    );
+
+    expect(missing).toEqual([]);
   });
 });
