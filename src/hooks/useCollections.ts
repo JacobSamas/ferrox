@@ -2,6 +2,8 @@ import { useCallback } from 'react';
 import { api } from '../lib/tauri';
 import { useCollectionStore } from '../store/collectionStore';
 import { useRequestStore } from '../store/requestStore';
+import { useResponseStore } from '../store/responseStore';
+import { useTabStore } from '../store/tabStore';
 import type { Request } from '../types/request';
 
 export function useCollections() {
@@ -9,7 +11,12 @@ export function useCollections() {
   const setRequests = useCollectionStore((state) => state.setRequests);
   const setActiveCollectionId = useCollectionStore((state) => state.setActiveCollectionId);
   const setActiveRequestId = useCollectionStore((state) => state.setActiveRequestId);
+  const activeRequestId = useCollectionStore((state) => state.activeRequestId);
+  const activeTabId = useTabStore((state) => state.activeTabId);
   const loadRequest = useRequestStore((state) => state.loadRequest);
+  const newRequest = useRequestStore((state) => state.newRequest);
+  const setResponse = useResponseStore((state) => state.setResponse);
+  const setTabResponse = useResponseStore((state) => state.setTabResponse);
   const refresh = useCallback(async () => {
     setCollections(await api.getCollections());
   }, [setCollections]);
@@ -55,10 +62,15 @@ export function useCollections() {
   const deleteRequest = useCallback(
     async (request: Request) => {
       await api.deleteRequest(request.id);
-      setActiveRequestId(null);
+      if (request.id === activeRequestId) {
+        setActiveRequestId(null);
+        setResponse(null);
+        setTabResponse(activeTabId, null);
+        newRequest();
+      }
       await loadRequests(request.collection_id);
     },
-    [loadRequests, setActiveRequestId],
+    [activeRequestId, activeTabId, loadRequests, newRequest, setActiveRequestId, setResponse, setTabResponse],
   );
 
   const duplicateRequest = useCallback(
