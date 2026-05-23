@@ -3,6 +3,7 @@ name = "ferrox"
 version = "0.1.0"
 description = "A local-first desktop API client"
 authors = ["Ferrox"]
+license = "MIT"
 edition = "2021"
 
 [lib]

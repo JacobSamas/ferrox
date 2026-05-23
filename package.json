@@ -1,7 +1,8 @@
 {
   "name": "ferrox",
   "version": "0.1.0",
-  "private": true,
+  "description": "A local-first desktop API client built with Tauri, Rust, React, and TypeScript.",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
